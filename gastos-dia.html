@@ -558,7 +558,7 @@
 </script>
 <script>
 // Solo desde la dirección web (https://…): ícono en el celular, funciona sin señal y se actualiza sola.
-// Abierta como archivo (OneDrive, PC) no hace nada de esto y funciona igual que siempre.
+// Abierta como archivo (en la PC) no hace nada de esto y funciona igual que siempre.
 if (location.protocol === "https:" || location.hostname === "localhost") {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   // pedirle a Chrome que no borre lo guardado (fotos incluidas) aunque falte espacio

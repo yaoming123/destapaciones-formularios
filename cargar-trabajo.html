@@ -58,6 +58,9 @@
   button.link { border: none; background: none; color: var(--accent); padding: 4px 0; min-height: 0; justify-self: start; }
   button.del { border: none; background: none; color: var(--muted); min-height: 0; padding: 2px 6px; }
   .hidden { display: none !important; }
+  .nuevo-trabajo { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 12px; }
+  .nuevo-trabajo button { font-weight: 600; }
+  #otroMismoCliente { background: var(--accent); border-color: var(--accent); color: #fff; }
   .withbtn { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
   .withbtn .now { padding: 6px 12px; font-size: .85rem; }
   pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); border-radius: 8px;
@@ -284,7 +287,7 @@
     </div>
   </details>
 
-  <details>
+  <details id="secCanal">
     <summary>¿Cómo nos conoció?</summary>
     <div class="body">
       <div class="chips">
@@ -306,7 +309,7 @@
     </div>
   </details>
 
-  <details>
+  <details id="secCliente">
     <summary>Cliente</summary>
     <div class="body">
       <div class="chips">
@@ -375,9 +378,15 @@
       <label>Notas del trabajo <textarea id="notas"></textarea></label>
       <pre id="preview-trabajo"></pre>
       <p class="hint">“Compartir” manda el texto con las fotos y comprobantes (en el celular). “WhatsApp” manda solo el texto.</p>
-      <button type="button" class="link" data-limpiar="trabajo">Limpiar trabajo</button>
     </div>
   </details>
+
+  <div class="nuevo-trabajo">
+    <button type="button" id="otroMismoCliente">➕ Otro trabajo, mismo cliente</button>
+    <button type="button" data-limpiar="trabajo">🗑 Limpiar todo</button>
+  </div>
+  <p class="hint">Después de mandar el trabajo: “Otro trabajo, mismo cliente” deja el cliente, la dirección, la localidad,
+    la fecha y cómo nos conoció, y borra el resto (trabajo, cobros, fotos). “Limpiar todo” borra también el cliente.</p>
   </section>
 
   <details>
@@ -1156,6 +1165,24 @@
     location.reload();
   });
 
+  // ---------- otro trabajo, mismo cliente ----------
+  // deja el cliente (y lo que se repite en el mismo lugar el mismo día) y borra trabajo, cobros, adicionales y archivos
+  $("#otroMismoCliente").onclick = async () => {
+    if (!confirm("¿Empezar otro trabajo para el mismo cliente?\n\n" +
+        "Quedan: cliente, dirección, localidad, fecha y cómo nos conoció.\n" +
+        "Se borran: datos del trabajo, cobros, adicionales, fotos y comprobantes.\n\n" +
+        "Mandá el trabajo actual ANTES de seguir.")) return;
+    const sec = $("#tab-trabajo"), quedan = $$("#secCliente, #secCanal", sec);
+    const queda = el => quedan.some(s => s.contains(el)) || ["fecha", "localidad", "partido"].includes(el.id);
+    const t = { fields: {}, checks: {}, rows: [] };
+    $$("input[id], select[id], textarea[id]", sec).forEach(el => { if (el.type !== "file" && queda(el)) t.fields[el.id] = el.value; });
+    $$("input[type=radio], input[type=checkbox]", sec).forEach(el => { if (queda(el)) t.checks[el.name + "=" + el.value] = el.checked; });
+    t.touched = [...touched].filter(k => k[0] === "@" ? $$(`input[name="${k.slice(1)}"]`, sec).some(queda) : t.fields[k] !== undefined);
+    try { localStorage.setItem(KEYS.trabajo, JSON.stringify(t)); } catch (e) {}
+    await borrarArchivos();
+    location.reload();
+  };
+
   // ---------- pasar a otro / completar ----------
   const PEND = "destapaciones.recibir";
   const NOMBRES = { salieron: "Salieron", problema: "Problema", complejidad: "Complejidad", canal: "Canal",
@@ -1305,7 +1332,7 @@
 </script>
 <script>
 // Solo desde la dirección web (https://…): ícono en el celular, funciona sin señal y se actualiza sola.
-// Abierta como archivo (OneDrive, PC) no hace nada de esto y funciona igual que siempre.
+// Abierta como archivo (en la PC) no hace nada de esto y funciona igual que siempre.
 if (location.protocol === "https:" || location.hostname === "localhost") {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   // pedirle a Chrome que no borre lo guardado (fotos incluidas) aunque falte espacio
