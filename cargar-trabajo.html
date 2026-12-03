@@ -201,7 +201,10 @@
       </div>
       <div class="thumbs" data-thumbs="fotos"></div>
       <button type="button" id="soloArchivos">📁 Mandar solo los archivos (OneDrive, Drive…)</button>
-      <p class="hint">Se mandan renombrados: fecha_dirección_foto-01.jpg, comprobante-01.pdf…</p>
+      <button type="button" id="descargar">⬇ Descargar al celular</button>
+      <p class="hint">Se mandan renombrados: fecha_dirección_foto-01.jpg, comprobante-01.pdf… Las fotos se achican al cargarlas.
+        Si son muchas, se mandan en tandas (un toque por tanda). Los videos muy pesados no se pueden compartir desde la página:
+        “⬇ Descargar” los deja en Descargas, y de ahí se suben a OneDrive o se adjuntan en WhatsApp como documento.</p>
     </div>
   </details>
 
@@ -903,6 +906,11 @@
     } catch (e) {}
     cargandoArch = false;
     update();
+    // fotos guardadas antes de este cambio (sin achicar): se achican ahora
+    for (const k of Object.keys(files)) {
+      const antes = files[k], despues = await achicarTodas(antes);
+      if (files[k] === antes && despues.some((f, i) => f !== antes[i])) { files[k] = despues; pintarArchivos(k); update(); }
+    }
     // pedir que el navegador no borre lo guardado si falta espacio
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }
@@ -924,11 +932,15 @@
       wrap.append(el, x); box.appendChild(wrap);
     });
   }
-  $$("input[data-files]").forEach(inp => inp.addEventListener("change", () => {
+  $$("input[data-files]").forEach(inp => inp.addEventListener("change", async () => {
     const k = inp.dataset.files;
-    const ya = new Set(files[k].map(f => f.name + "|" + f.size));
-    filtrarArchivos(Array.from(inp.files || [])).forEach(f => { if (!ya.has(f.name + "|" + f.size)) files[k].push(f); });
+    const elegidos = filtrarArchivos(Array.from(inp.files || []));
     inp.value = ""; // permite volver a elegir y sumar más
+    if (!elegidos.length) return;
+    toast("Preparando fotos…");
+    const nuevos = await achicarTodas(elegidos);
+    const ya = new Set(files[k].map(claveArch));
+    nuevos.forEach(f => { if (!ya.has(claveArch(f))) { ya.add(claveArch(f)); files[k].push(f); } });
     pintarArchivos(k);
     update();
   }));
@@ -942,7 +954,8 @@
   };
 
   // ---------- acciones ----------
-  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2400); }
+  let toastT = 0;
+  function toast(msg, ms) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), ms || 2400); }
   const texto = () => mensajeCompletar();
 
   // ---------- archivos permitidos y renombrado ----------
@@ -965,27 +978,132 @@
   }
   const clase = f => (f.type || "").startsWith("video/") || /\.(mp4|mov|3gp|webm|mkv)$/i.test(f.name) ? "video"
     : (f.type || "").startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name) ? "foto" : "archivo";
+  const TIPO_EXT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
+    mp4: "video/mp4", webm: "video/webm", pdf: "application/pdf", txt: "text/plain", csv: "text/csv" };
   // grupos: [[etiqueta o null, [archivos]], …]; etiqueta null = foto/video/archivo según el tipo
   function renombrar(base, grupos) {
     const n = {}, out = [];
     grupos.forEach(([etq, fs]) => fs.forEach(f => {
       const t = etq || clase(f);
       n[t] = (n[t] || 0) + 1;
-      out.push(new File([f], `${base}_${t}-${String(n[t]).padStart(2, "0")}.${extension(f)}`,
-        { type: f.type, lastModified: f.lastModified }));
+      const ext = extension(f);
+      out.push(new File([f], `${base}_${t}-${String(n[t]).padStart(2, "0")}.${ext}`,
+        { type: f.type || TIPO_EXT[ext] || "", lastModified: f.lastModified }));
     }));
     return out;
   }
-  async function compartirArchivos(fs) {
+  // ---------- compartir y descargar archivos ----------
+  // Chrome en Android rechaza TODO el envío si se pasa de su límite (10 archivos y 50 MB por vez) o si algún
+  // archivo es de un tipo que no comparte (.mov, .3gp, .heic, Word…). Por eso: las fotos se achican al cargarlas,
+  // se mandan en tandas que Chrome acepte (un toque por tanda) y lo que no se puede compartir se descarga al celular.
+  const SHARE_MAX_N = 10, SHARE_MAX_B = 45 * 1024 * 1024;
+  // canShare de Chrome no revisa cantidad, tamaño ni tipo (recién share() falla): se controla acá con su misma lista
+  const SHARE_EXT = /\.(avif|bmp|csv|gif|jfif|jpe?g|pjpe?g?|png|svg|tiff?|webp|m4a|mp3|ogg|wav|m4v|mp4|mpe?g|ogv|webm|pdf|txt)$/;
+  const SHARE_MIME = /^(image\/(avif|bmp|gif|jpeg|png|svg\+xml|tiff|webp)|video\/(mp4|mpeg|ogg|webm)|audio\/(mpeg|mp3|ogg|wav|x-m4a)|application\/pdf|text\/(plain|csv))$/;
+  const puedeCompartir = fs => !!(navigator.canShare && navigator.canShare({ files: fs }) &&
+    fs.every(f => SHARE_EXT.test(f.name) && SHARE_MIME.test(f.type)));
+  function armarTandas(fs) {
+    const tandas = [], fuera = []; let t = [], b = 0;
+    fs.forEach(f => {
+      if (f.size > SHARE_MAX_B || !puedeCompartir([f])) return fuera.push(f);
+      if (t.length && (t.length >= SHARE_MAX_N || b + f.size > SHARE_MAX_B)) {
+        tandas.push(t); t = []; b = 0;
+      }
+      t.push(f); b += f.size;
+    });
+    if (t.length) tandas.push(t);
+    return { tandas, fuera };
+  }
+  // fotos grandes → JPG de 2000 px como máximo (se lee bien y pesa ~10 veces menos). Si algo falla, queda la original.
+  let preparando = 0;
+  async function achicarFoto(f) {
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type || "") || f.size < 700 * 1024 || !window.createImageBitmap) return f;
+    try {
+      const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
+      const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+      const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+      if (!b || b.size >= f.size) return f;
+      return new File([b], f.name.replace(/\.[^.]*$/, "") + ".jpg", { type: "image/jpeg", lastModified: f.lastModified });
+    } catch (e) { return f; }
+  }
+  async function achicarTodas(fs) {
+    preparando++;
+    try { return await Promise.all(fs.map(achicarFoto)); } finally { preparando--; }
+  }
+  const claveArch = f => (f.name || "").replace(/\.[^.]*$/, "") + "|" + f.lastModified;
+  // envío en tandas: si no entra todo en una, el botón queda "Compartir 2/3" y cada toque manda la siguiente
+  const colas = {};
+  async function compartirEnTandas(boton, text, fs) {
+    const etiqueta = boton.dataset.etiqueta || (boton.dataset.etiqueta = boton.textContent);
+    const fin = () => { delete colas[boton.id]; boton.textContent = etiqueta; };
+    if (preparando) return toast("Esperá un momento: se están preparando las fotos");
+    if (!navigator.share) {
+      if (text) await copy(text);
+      return toast(fs.length ? "Este navegador no comparte: usá ⬇ Descargar" + (text ? " (texto copiado)" : "") : "Este navegador no comparte: texto copiado");
+    }
+    const firma = (text || "") + "#" + fs.map(f => f.name + "|" + f.size).join(",");
+    let c = colas[boton.id];
+    if (!c || c.firma !== firma) {
+      const { tandas, fuera } = armarTandas(fs);
+      c = colas[boton.id] = { firma, tandas, fuera, i: 0 };
+    }
+    const { tandas, fuera } = c, i = c.i;
+    if (!tandas.length && !text) {
+      fin();
+      return toast(fs.length ? "Estos archivos no se pueden compartir desde acá: usá ⬇ Descargar" : "No hay archivos cargados");
+    }
+    const data = {};
+    if (i === 0 && text) data.text = text;
+    if (tandas[i]) data.files = tandas[i];
+    try {
+      if (data.text && data.files) await copy(text); // algunas apps descartan el texto si van archivos
+      await navigator.share(data);
+    } catch (e) {
+      // NotAllowedError: Chrome no lo dejó (p. ej. tras el aviso de "Falta…"). Queda armado: el próximo toque lo manda
+      if (e.name === "NotAllowedError") toast("Tocá de nuevo “" + boton.textContent + "” para mandar", 5000);
+      else if (e.name !== "AbortError") { fin(); toast("No se pudo compartir: probá de nuevo o usá ⬇ Descargar", 5000); }
+      return;
+    }
+    c.i = i + 1;
+    const avisoFuera = mensajeFuera(fuera);
+    if (c.i < tandas.length) {
+      boton.textContent = `${etiqueta} ${c.i + 1}/${tandas.length}`;
+      toast(`Faltan ${tandas.length - c.i} tanda(s) de archivos: tocá “${boton.textContent}”.` + avisoFuera, 9000);
+    } else {
+      fin();
+      if (avisoFuera) toast("Fotos enviadas. " + avisoFuera.trim(), 9000);
+      else if (i > 0) toast("Listo: se mandaron todas las tandas");
+      else if (data.text && data.files) toast("Si el texto no aparece, pegalo: ya está copiado");
+    }
+  }
+  // aviso simple de lo que quedó afuera (casi siempre videos largos: Chrome no deja mandar más de 50 MB por vez)
+  function mensajeFuera(fuera) {
+    if (!fuera.length) return "";
+    const v = fuera.filter(f => clase(f) === "video").length, o = fuera.length - v;
+    const que = [v && `${v} video(s) pesan demasiado`, o && `${o} archivo(s) no se pueden mandar desde la página`].filter(Boolean).join(" y ");
+    return ` ${que}: tocá “⬇ Descargar” y mandalos desde la app Archivos (carpeta Descargas) por WhatsApp como documento o a OneDrive.`;
+  }
+  // descarga los archivos (ya renombrados) a la carpeta Descargas del celular: de ahí se suben a OneDrive/Drive o se adjuntan
+  async function descargar(fs) {
+    if (preparando) return toast("Esperá un momento: se están preparando las fotos");
     if (!fs.length) return toast("No hay archivos cargados");
-    if (!navigator.canShare || !navigator.canShare({ files: fs })) return toast("Este navegador no comparte archivos");
-    try { await navigator.share({ files: fs }); }
-    catch (e) { if (e.name !== "AbortError") toast("No se pudo compartir"); }
+    for (const f of fs) {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      await new Promise(r => setTimeout(r, 400));
+    }
+    toast(`${fs.length} archivo(s) en Descargas. Si Chrome pregunta, permití “varias descargas”.`, 5000);
   }
   const baseNombre = () => [val("fecha") || today(),
     slug(val("direccion")) || slug(val("nombre")) || slug(val("localidad")) || "trabajo"].join("_");
   const archivos = () => renombrar(baseNombre(), [["comprobante", files.comprobante], [null, files.fotos]]);
-  $("#soloArchivos").onclick = () => compartirArchivos(archivos());
+  $("#soloArchivos").onclick = () => compartirEnTandas($("#soloArchivos"), "", archivos());
+  $("#descargar").onclick = () => descargar(archivos());
 
   function check() {
     const faltan = [];
@@ -1024,18 +1142,10 @@
     window.open(`https://wa.me/${n}?text=${encodeURIComponent(texto())}`, "_blank");
   };
 
-  $("#share").onclick = async () => {
-    if (!check()) return;
-    const text = texto(), fs = archivos();
-    const data = { text };
-    if (fs.length && navigator.canShare && navigator.canShare({ files: fs })) data.files = fs;
-    else if (fs.length) toast("Este navegador no comparte archivos: mandalos aparte");
-    if (!navigator.share) { await copy(text); return toast("Este navegador no comparte: texto copiado"); }
-    try {
-      if (data.files) await copy(text); // algunas apps descartan el texto si van archivos
-      await navigator.share(data);
-      if (data.files) toast("Si el texto no aparece, pegalo: ya está copiado");
-    } catch (e) { if (e.name !== "AbortError") toast("No se pudo compartir"); }
+  $("#share").onclick = () => {
+    // si quedan tandas pendientes no vuelve a preguntar lo que falta
+    if (!colas.share && !check()) return;
+    compartirEnTandas($("#share"), texto(), archivos());
   };
 
   $$("[data-limpiar]").forEach(b => b.onclick = async () => {
