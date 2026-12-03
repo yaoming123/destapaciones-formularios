@@ -91,6 +91,27 @@
   .tabs a { display: grid; place-items: center; text-decoration: none; font-weight: 600; border-radius: 10px;
            border: 1px solid var(--line); background: var(--card); color: var(--text); min-height: 44px; }
   .tabs a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .codigo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 12px;
+            padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  .codigo b { font-size: 1.3rem; letter-spacing: .03em; }
+  .codigo.falta { border-color: var(--warn); color: var(--warn); }
+  .quien { display: flex; gap: 6px; }
+  .quien button { min-width: 44px; font-weight: 700; }
+  /* lista de trabajos del día: el abierto se despliega debajo de su tarjeta */
+  .dia-head { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px 8px; }
+  .dia-head b { font-size: 1.05rem; }
+  #lista { display: grid; gap: 8px; margin-bottom: 12px; }
+  .tcard { display: grid; gap: 2px; text-align: left; width: 100%; padding: 12px 14px; border-radius: 12px;
+           border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; }
+  .tcard .l1 { font-weight: 600; }
+  .tcard .l2 { font-size: .85rem; color: var(--muted); }
+  .tcard .ok { color: var(--ok); } .tcard .cambio { color: var(--warn); }
+  .tcard.abierto { border: 2px solid var(--accent); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .tcard.abierto + section { border: 2px solid var(--accent); border-top: none; border-radius: 0 0 12px 12px;
+                             padding: 10px 8px 2px; margin-top: -8px; }
+  .dia-botones { display: grid; gap: 8px; margin-bottom: 12px; }
+  .dia-botones button { font-weight: 600; }
+  .dia-botones .wa { background: var(--wa); border-color: var(--wa); color: #fff; }
 </style>
 </head>
 <body>
@@ -100,8 +121,29 @@
     <a href="gastos-dia.html" role="button">Gastos del día</a>
   </nav>
 
-  <!-- ===================== PESTAÑA TRABAJO ===================== -->
+  <!-- ===================== TRABAJOS DEL DÍA ===================== -->
+  <!-- Una tarjeta por trabajo; el que está abierto se despliega debajo de su tarjeta (el script mueve ahí la sección). -->
+  <div class="dia-head"><b>Trabajos del día</b><span class="hint" id="diaCuenta"></span></div>
+  <div id="lista"></div>
+  <div class="dia-botones">
+    <button type="button" id="nuevoTrabajo">➕ Trabajo nuevo</button>
+    <button type="button" id="mandarDia" class="wa">📤 Mandar el día (texto de todos los trabajos + gastos)</button>
+    <button type="button" id="fotosDia">📁 Fotos y videos del día (OneDrive)</button>
+    <button type="button" id="descargarDia">⬇ Descargar fotos y videos del día al celular</button>
+    <p class="hint">Todo queda guardado en el celular aunque se cierre la app. “Mandar el día” manda por WhatsApp el texto de
+      todos los trabajos de la lista (y los gastos del día) en un solo mensaje. Las fotos van aparte, a OneDrive (carpeta media),
+      con el código de cada trabajo en el nombre. Si un trabajo se corrige y se manda de nuevo, la PC no lo carga dos veces.</p>
+    <button type="button" class="link" id="limpiarMandados">🧹 Sacar de la lista los trabajos ya mandados</button>
+  </div>
+
   <section id="tab-trabajo" data-form="trabajo">
+
+  <!-- código de calle: lo pone el celular (fecha + quién + número del día). La PC lo usa para no duplicar -->
+  <div class="codigo" id="codigoBox"><span>Código del trabajo</span><b id="codigoTxt">—</b></div>
+  <div class="codigo falta hidden" id="quienBox"><span>¿Quién usa este celular?</span>
+    <span class="quien"><button type="button" data-quien="J">J</button><button type="button" data-quien="S">S</button><button type="button" data-quien="M">M</button></span>
+  </div>
+  <input type="hidden" id="codigo"><input type="hidden" id="codigo_otros"><input type="hidden" id="enviado">
 
   <details>
     <summary>Trabajo</summary>
@@ -203,11 +245,12 @@
         <label>🖼 Galería<input type="file" data-files="fotos" accept="image/*,video/*" multiple></label>
       </div>
       <div class="thumbs" data-thumbs="fotos"></div>
-      <button type="button" id="soloArchivos">📁 Mandar solo los archivos (OneDrive, Drive…)</button>
+      <button type="button" id="soloArchivos">📁 Mandar los archivos de este trabajo (OneDrive)</button>
       <button type="button" id="descargar">⬇ Descargar al celular</button>
-      <p class="hint">Se mandan renombrados: fecha_dirección_foto-01.jpg, comprobante-01.pdf… Las fotos se achican al cargarlas.
-        Si son muchas, se mandan en tandas (un toque por tanda). Los videos muy pesados no se pueden compartir desde la página:
-        “⬇ Descargar” los deja en Descargas, y de ahí se suben a OneDrive o se adjuntan en WhatsApp como documento.</p>
+      <p class="hint">Fotos, videos, comprobantes y facturas van <b>solo a OneDrive</b> (carpeta media), nunca por WhatsApp:
+        WhatsApp lleva solo el texto. Salen renombrados con el código del trabajo: 20261203-J2_dirección_foto-01.jpg,
+        …_comprobante-01.pdf. Las fotos se achican al cargarlas. Si son muchos, se mandan en tandas (un toque por tanda).
+        Los videos muy pesados no se pueden compartir desde la página: “⬇ Descargar” los deja en Descargas, y de ahí se suben a OneDrive.</p>
     </div>
   </details>
 
@@ -377,16 +420,18 @@
     <div class="body">
       <label>Notas del trabajo <textarea id="notas"></textarea></label>
       <pre id="preview-trabajo"></pre>
-      <p class="hint">“Compartir” manda el texto con las fotos y comprobantes (en el celular). “WhatsApp” manda solo el texto.</p>
+      <p class="hint">“Copiar”, “WhatsApp” y “Compartir” mandan solo el texto de este trabajo. Las fotos y comprobantes van
+        aparte, a OneDrive (“📁 Mandar los archivos de este trabajo” o “📁 Fotos y videos del día”).</p>
     </div>
   </details>
 
   <div class="nuevo-trabajo">
     <button type="button" id="otroMismoCliente">➕ Otro trabajo, mismo cliente</button>
-    <button type="button" data-limpiar="trabajo">🗑 Limpiar todo</button>
+    <button type="button" id="borrarTrabajo">🗑 Borrar este trabajo</button>
   </div>
-  <p class="hint">Después de mandar el trabajo: “Otro trabajo, mismo cliente” deja el cliente, la dirección, la localidad,
-    la fecha y cómo nos conoció, y borra el resto (trabajo, cobros, fotos). “Limpiar todo” borra también el cliente.</p>
+  <p class="hint">“Otro trabajo, mismo cliente” agrega a la lista un trabajo nuevo con el mismo cliente, dirección, lugar,
+    localidad, fecha y cómo nos conoció (para el 2D y el 10A del mismo edificio, o 2 lotes del mismo barrio: cambiá lote,
+    nombre y teléfono). Este trabajo queda en la lista como está.</p>
   </section>
 
   <details>
@@ -395,17 +440,21 @@
       <label>WhatsApp destino (con 549, sin espacios) <input id="wa_num" inputmode="tel" placeholder="5491100000000"></label>
       <p class="hint">Si lo dejás vacío, WhatsApp te deja elegir el chat.</p>
       <label>Línea por defecto (se usa en cada trabajo nuevo) <input id="def_linea" inputmode="tel"></label>
+      <label>¿Quién usa este celular? (va en el código de cada trabajo)
+        <select id="quien"><option value="">— elegir —</option><option value="J">J (Jonathan)</option><option value="S">S (Santiago)</option><option value="M">M (María)</option></select>
+      </label>
     </div>
   </details>
 </main>
 
 <div class="bar">
 <div id="recibirPanel" class="recibir hidden">
-  <p class="hint">Pegá el mensaje que te mandaron (con la línea “Datos:”). Solo se llenan los campos que todavía no tocaste; si alguno choca, pregunta.</p>
+  <p class="hint">Pegá el mensaje que te mandaron (con la línea “Datos:”), de uno o de varios trabajos. Cada trabajo va a su lugar en la lista
+    (por el código): si ya lo tenés, se completan los campos que todavía no tocaste (si alguno choca, pregunta); si no, se agrega.</p>
   <textarea class="imp_txt" placeholder="TRABAJO … Datos: DT1.…"></textarea>
   <div class="row">
     <button type="button" id="pegar">Pegar</button>
-    <button type="button" id="recibir" class="primary">Completar con estos datos</button>
+    <button type="button" id="recibir" class="primary">Recibir</button>
   </div>
 </div>
 <div class="botones">
@@ -528,6 +577,59 @@
     $(".p_comision", n).addEventListener("input", () => { n.dataset.comManual = "1"; });
   }
 
+  // ---------- código de calle ----------
+  // Cada trabajo nace con un código que pone el celular: fecha + quién (J/S/M) + número del día, ej. 20261203-J2.
+  // No choca entre celulares (cada uno usa su letra) y no cambia aunque se corrija o se pase a otro: así la PC
+  // reconoce el mismo trabajo y no lo carga dos veces. Va en el mensaje y en el nombre de las fotos.
+  const RE_COD = /^\d{8}-[JSM]\d+$/;
+  const codCorto = c => (c || "").split("-")[1] || "";
+  function nuevoCodigo() {
+    const q = val("quien");
+    if (!q) return "";
+    const dia = today().replace(/-/g, "");
+    let aj = {};
+    try { aj = JSON.parse(localStorage.getItem(KEYS.ajustes)) || {}; } catch (e) {}
+    const cont = aj.cont && aj.cont.dia === dia ? aj.cont : { dia, n: 0 };
+    cont.n++;
+    try { localStorage.setItem(KEYS.ajustes, JSON.stringify(Object.assign(aj, { cont }))); } catch (e) {}
+    return `${dia}-${q}${cont.n}`;
+  }
+  function asegurarCodigo() {
+    if (val("codigo")) return;
+    const c = nuevoCodigo();
+    if (c) { $("#codigo").value = c; save(); }
+  }
+  function pintarCodigo() {
+    const c = val("codigo");
+    $("#codigoTxt").textContent = c ? `${codCorto(c)} · ${c.slice(6, 8)}/${c.slice(4, 6)}` : "—";
+    $("#quienBox").classList.toggle("hidden", !!c || !!val("quien"));
+    $("#codigoBox").classList.toggle("hidden", !c);
+  }
+  $$("[data-quien]").forEach(b => b.onclick = () => {
+    $("#quien").value = b.dataset.quien;
+    save(); asegurarCodigo(); update();
+  });
+  $("#quien").addEventListener("change", () => { save(); asegurarCodigo(); update(); });
+  // código recibido de otro celular: el trabajo queda con un solo código principal y los demás como "otros"
+  function unirCodigo(d, vacio) {
+    const recib = [d.cc, ...(d.cco || [])].filter(c => RE_COD.test(c || ""));
+    if (!recib.length) return;
+    const mio = val("codigo"), otros = new Set(val("codigo_otros").split(";").filter(Boolean));
+    let principal = mio;
+    // si el mío todavía no se mandó, me quedo con el del otro (así los dos mandan el mismo)
+    if (!mio || (!val("enviado") && mio !== recib[0])) { if (mio && !vacio) otros.add(mio); principal = recib[0]; }
+    recib.forEach(c => { if (c !== principal) otros.add(c); });
+    otros.delete(principal);
+    $("#codigo").value = principal;
+    $("#codigo_otros").value = [...otros].join(";");
+  }
+  const mismoCodigo = d => {
+    const mios = [val("codigo"), ...val("codigo_otros").split(";")].filter(Boolean);
+    return [d.cc, ...(d.cco || [])].some(c => c && mios.includes(c));
+  };
+  // mandado (Copiar, WhatsApp o Compartir): en la lista queda "✓ mandado" hasta que se cambie algo
+  const marcarEnviado = () => { $("#enviado").value = "1"; dia.enviados[dia.actual] = hashTxt(mensajeCompletar()); guardarDia(); save(); };
+
   // ---------- filas dinámicas ----------
   function addRow(tplId, container, data) {
     const node = $(tplId).content.firstElementChild.cloneNode(true);
@@ -627,21 +729,6 @@
     })).filter(p => p.monto > 0);
   }
 
-  function adjuntos(keys) {
-    const parts = [];
-    const name = { comprobante: "comprobante(s)", fotos: null };
-    keys.forEach(k => {
-      const fs = files[k];
-      if (!fs.length) return;
-      if (k === "fotos") {
-        const f = fs.filter(x => x.type.startsWith("image/")).length, v = fs.length - f;
-        if (f) parts.push(f + " foto(s)");
-        if (v) parts.push(v + " video(s)");
-      } else parts.push(fs.length + " " + name[k]);
-    });
-    return parts.join(", ");
-  }
-
   // ---------- mensajes ----------
   const lineaPago = p => `- ${money(p.monto)} ${p.medio}, cobró ${p.cobro}` + (p.comision ? `, comisión ${money(p.comision)}` : "") +
     (avisoPago(p.medio, p.cobro) ? " ⚠ (combinación poco común: revisar)" : "");
@@ -658,6 +745,7 @@
 
     if (esSaldo()) { // cobro de lo que quedó debiendo un trabajo anterior
       L.push(`COBRO DE SALDO ${val("fecha")}` + (val("saldo_de") ? ` — ${val("saldo_de")}` : ""));
+      add("Código", val("codigo"));
       add("Cliente", [val("nombre"), val("telefono"), val("direccion"), val("localidad")].filter(Boolean).join(", "));
       add("Debía", precio ? money(precio) : "");
       if (ps.length) {
@@ -670,12 +758,11 @@
       } else if (precio && pend < 0) L.push(`⚠ Cobrado de más: ${money(-pend)}`);
       if (comp !== "no") L.push(compTxt);
       add("Notas", val("notas"));
-      const adjS = adjuntos(["comprobante"]);
-      if (adjS) L.push("", "Adjuntos: " + adjS);
       return L.join("\n");
     }
 
     L.push(`TRABAJO ${val("fecha")} (${val("estado")})`);
+    add("Código", val("codigo"));
     add("Garantía de", val("estado") === "garantia" ? val("garantia_de") : "");
     add("Salieron", salieron());
     const fl = val("fecha_llamado");
@@ -732,8 +819,6 @@
     add("Contacto", val("contacto"));
     add("Notas cliente", val("notas_cliente"));
 
-    const adj = adjuntos(["comprobante", "fotos"]);
-    if (adj) L.push("", "Adjuntos: " + adj);
     return L.join("\n");
   }
 
@@ -780,6 +865,7 @@
     ["22", "16"].forEach(m => $(`#cinta${m}Wrap`).classList.toggle("hidden", !$("#cinta" + m).checked));
     const d = duracion();
     $("#duracionTxt").textContent = d === null ? "—" : d + " h";
+    pintarCodigo();
     $("#preview-trabajo").textContent = textoTrabajo();
     save();
   }
@@ -799,7 +885,9 @@
     });
   }
 
+  let cerrando = false; // cambiando de trabajo o borrando: no guardar más (el abierto ya no es este)
   function save() {
+    if (cerrando) return;
     try {
       const t = snapshot($("#tab-trabajo"));
       t.pagos = $$(".pago").map(n => Object.fromEntries(["p_monto", "p_medio", "p_cobro", "p_comision"].map(c => [c, $("." + c, n).value])));
@@ -807,19 +895,25 @@
       t.metrosManual = metrosManual;
       t.agregados = $$(".agregado").map(n => ({ a_concepto: $(".a_concepto", n).value, a_monto: $(".a_monto", n).value }));
       t.touched = [...touched];
-      localStorage.setItem(KEYS.trabajo, JSON.stringify(t));
+      // para la lista y "Mandar el día" (sin tener que abrir cada trabajo): mensaje, nombre de archivos, resumen y lo que falta
+      t.msg = mensajeCompletar();
+      t.base = baseNombre();
+      t.faltan = faltantes();
+      t.resumen = resumenActual();
+      localStorage.setItem(SLOT(dia.actual), JSON.stringify(t));
+      pintarTarjeta($("#lista .abierto"), dia.actual, t);
       const aj = (() => { try { return JSON.parse(localStorage.getItem(KEYS.ajustes)) || {}; } catch (e) { return {}; } })();
-      localStorage.setItem(KEYS.ajustes, JSON.stringify(Object.assign(aj, { wa_num: val("wa_num"), def_linea: val("def_linea") })));
+      localStorage.setItem(KEYS.ajustes, JSON.stringify(Object.assign(aj, { wa_num: val("wa_num"), def_linea: val("def_linea"), quien: val("quien") })));
     } catch (e) {}
   }
 
   function load() {
     const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-    const t = get(KEYS.trabajo), a = get(KEYS.ajustes);
+    const t = get(SLOT(dia.actual)), a = get(KEYS.ajustes);
     restore($("#tab-trabajo"), t);
     const aj = Object.assign({}, a || {});
     if (aj.def_linea == null) aj.def_linea = "1144305694";
-    ["wa_num", "def_linea"].forEach(k => $("#" + k).value = aj[k] || "");
+    ["wa_num", "def_linea", "quien"].forEach(k => $("#" + k).value = aj[k] || "");
     if (!t || !t.fields || t.fields.linea == null) $("#linea").value = aj.def_linea;
     // precios predeterminados: se pueden cambiar en cada trabajo
     const tocado = id => t && t.touched && t.touched.includes(id);
@@ -842,6 +936,7 @@
     if (!$$(".pago").length) addRow("#tplPago", "#pagos");
     $$("input[data-money]").forEach(el => { const n = pesos(el.value); el.value = n ? miles(n) : ""; });
     cargando = false;
+    asegurarCodigo();
   }
 
   // separador de miles mientras se escribe
@@ -878,8 +973,42 @@
   });
 
   // ---------- archivos ----------
-  // quedan guardados en el celular (IndexedDB: localStorage no aguanta fotos) hasta "Borrar el trabajo"
+  // quedan guardados en el celular (IndexedDB: localStorage no aguanta fotos) hasta "Borrar este trabajo" o "Sacar de la lista lo ya mandado"
   const ARCH = { db: "destapaciones.archivos", store: "archivos", key: "trabajo" };
+
+  // ---------- trabajos del día (lista) ----------
+  // Cada trabajo se guarda aparte: el texto en localStorage (SLOT(id)) y las fotos en IndexedDB (clave "trabajo:<id>").
+  // DIA guarda el orden de la lista, cuál está abierto y qué se mandó (hash del mensaje mandado, para ver si cambió).
+  // Antes había un solo trabajo (KEYS.trabajo + fotos en la clave "trabajo"): la primera vez pasa a ser el primero de la lista.
+  const DIA = "destapaciones.dia.v1", SLOT = id => "destapaciones.trabajo.v3." + id;
+  const leerJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const nuevoId = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  let dia = leerJSON(DIA);
+  if (!dia || !Array.isArray(dia.lista) || !dia.lista.length) {
+    const id = nuevoId(), viejo = localStorage.getItem(KEYS.trabajo);
+    dia = { lista: [id], actual: id, enviados: {}, migrarArch: id };
+    try {
+      if (viejo) localStorage.setItem(SLOT(id), viejo);
+      localStorage.setItem(DIA, JSON.stringify(dia));
+      if (viejo) localStorage.removeItem(KEYS.trabajo); // ya quedó copiado en la lista
+    } catch (e) {}
+  }
+  if (!dia.enviados) dia.enviados = {};
+  if (!dia.lista.includes(dia.actual)) dia.actual = dia.lista[dia.lista.length - 1];
+  ARCH.key = "trabajo:" + dia.actual;
+  const guardarDia = () => { try { localStorage.setItem(DIA, JSON.stringify(dia)); } catch (e) {} };
+  // fotos del trabajo de antes de la lista → a la clave del primer trabajo (en una sola operación: o se pasa todo o nada)
+  async function migrarArchivos() {
+    if (!dia.migrarArch) return;
+    try {
+      await tx("readwrite", st => {
+        const g = st.get("trabajo");
+        g.onsuccess = () => { if (g.result) { st.put(g.result, "trabajo:" + dia.migrarArch); st.delete("trabajo"); } };
+      });
+      delete dia.migrarArch;
+      guardarDia();
+    } catch (e) {}
+  }
   let dbP = null;
   const abrirDB = () => dbP || (dbP = new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error("sin IndexedDB"));
@@ -899,13 +1028,13 @@
   }
   let cargandoArch = true; // no guardar mientras se restauran
   function guardarArchivos() {
-    if (cargandoArch) return;
+    if (cargandoArch || cerrando) return;
     const plano = fs => fs.map(f => ({ name: f.name, type: f.type, lastModified: f.lastModified, blob: f }));
     tx("readwrite", st => st.put({ comprobante: plano(files.comprobante), fotos: plano(files.fotos) }, ARCH.key))
       .catch(() => toast("No se pudieron guardar las fotos en el celular"));
   }
-  const borrarArchivos = () => tx("readwrite", st => st.delete(ARCH.key)).catch(() => {});
   async function cargarArchivos() {
+    await migrarArchivos();
     try {
       const d = await tx("readonly", st => st.get(ARCH.key));
       if (d) Object.keys(files).forEach(k => {
@@ -1044,35 +1173,26 @@
     try { return await Promise.all(fs.map(achicarFoto)); } finally { preparando--; }
   }
   const claveArch = f => (f.name || "").replace(/\.[^.]*$/, "") + "|" + f.lastModified;
-  // envío en tandas: si no entra todo en una, el botón queda "Compartir 2/3" y cada toque manda la siguiente
+  // archivos (solo con el botón de OneDrive): en tandas; si no entra todo en una, el botón queda "… 2/3" y cada toque manda la siguiente
   const colas = {};
-  async function compartirEnTandas(boton, text, fs) {
+  async function compartirArchivos(boton, fs) {
     const etiqueta = boton.dataset.etiqueta || (boton.dataset.etiqueta = boton.textContent);
     const fin = () => { delete colas[boton.id]; boton.textContent = etiqueta; };
     if (preparando) return toast("Esperá un momento: se están preparando las fotos");
-    if (!navigator.share) {
-      if (text) await copy(text);
-      return toast(fs.length ? "Este navegador no comparte: usá ⬇ Descargar" + (text ? " (texto copiado)" : "") : "Este navegador no comparte: texto copiado");
-    }
-    const firma = (text || "") + "#" + fs.map(f => f.name + "|" + f.size).join(",");
+    if (!fs.length) return toast("No hay archivos cargados");
+    if (!navigator.share) return toast("Este navegador no comparte archivos: usá ⬇ Descargar");
+    const firma = fs.map(f => f.name + "|" + f.size).join(",");
     let c = colas[boton.id];
     if (!c || c.firma !== firma) {
       const { tandas, fuera } = armarTandas(fs);
       c = colas[boton.id] = { firma, tandas, fuera, i: 0 };
     }
     const { tandas, fuera } = c, i = c.i;
-    if (!tandas.length && !text) {
-      fin();
-      return toast(fs.length ? "Estos archivos no se pueden compartir desde acá: usá ⬇ Descargar" : "No hay archivos cargados");
-    }
-    const data = {};
-    if (i === 0 && text) data.text = text;
-    if (tandas[i]) data.files = tandas[i];
+    if (!tandas.length) { fin(); return toast("Estos archivos no se pueden compartir desde acá: usá ⬇ Descargar", 5000); }
     try {
-      if (data.text && data.files) await copy(text); // algunas apps descartan el texto si van archivos
-      await navigator.share(data);
+      await navigator.share({ files: tandas[i] });
     } catch (e) {
-      // NotAllowedError: Chrome no lo dejó (p. ej. tras el aviso de "Falta…"). Queda armado: el próximo toque lo manda
+      // NotAllowedError: Chrome no lo dejó (tardó en preparar). Queda armado: el próximo toque lo manda
       if (e.name === "NotAllowedError") toast("Tocá de nuevo “" + boton.textContent + "” para mandar", 5000);
       else if (e.name !== "AbortError") { fin(); toast("No se pudo compartir: probá de nuevo o usá ⬇ Descargar", 5000); }
       return;
@@ -1084,9 +1204,18 @@
       toast(`Faltan ${tandas.length - c.i} tanda(s) de archivos: tocá “${boton.textContent}”.` + avisoFuera, 9000);
     } else {
       fin();
-      if (avisoFuera) toast("Fotos enviadas. " + avisoFuera.trim(), 9000);
-      else if (i > 0) toast("Listo: se mandaron todas las tandas");
-      else if (data.text && data.files) toast("Si el texto no aparece, pegalo: ya está copiado");
+      if (avisoFuera) toast("Archivos enviados. " + avisoFuera.trim(), 9000);
+      else toast(i > 0 ? "Listo: se mandaron todas las tandas" : "Listo");
+    }
+  }
+  // texto (Compartir): solo el texto, nunca archivos. Queda copiado por si la app no lo toma. true = se mandó
+  async function compartirTexto(text) {
+    await copy(text);
+    if (!navigator.share) { toast("Texto copiado: pegalo en WhatsApp"); return true; }
+    try { await navigator.share({ text }); return true; }
+    catch (e) {
+      if (e.name !== "AbortError") toast("No se pudo compartir: el texto quedó copiado, pegalo en WhatsApp", 5000);
+      return false;
     }
   }
   // aviso simple de lo que quedó afuera (casi siempre videos largos: Chrome no deja mandar más de 50 MB por vez)
@@ -1094,7 +1223,7 @@
     if (!fuera.length) return "";
     const v = fuera.filter(f => clase(f) === "video").length, o = fuera.length - v;
     const que = [v && `${v} video(s) pesan demasiado`, o && `${o} archivo(s) no se pueden mandar desde la página`].filter(Boolean).join(" y ");
-    return ` ${que}: tocá “⬇ Descargar” y mandalos desde la app Archivos (carpeta Descargas) por WhatsApp como documento o a OneDrive.`;
+    return ` ${que}: tocá “⬇ Descargar” y subilos a OneDrive (carpeta media) desde la app Archivos (carpeta Descargas).`;
   }
   // descarga los archivos (ya renombrados) a la carpeta Descargas del celular: de ahí se suben a OneDrive/Drive o se adjuntan
   async function descargar(fs) {
@@ -1108,21 +1237,27 @@
     }
     toast(`${fs.length} archivo(s) en Descargas. Si Chrome pregunta, permití “varias descargas”.`, 5000);
   }
-  const baseNombre = () => [val("fecha") || today(),
-    slug(val("direccion")) || slug(val("nombre")) || slug(val("localidad")) || "trabajo"].join("_");
+  // nombre de los archivos: código del trabajo + lugar (+ lote/UF), ej. 20261203-J2_los-robles_lote-14_foto-01.jpg
+  function baseNombre() {
+    const enLugar = val("tipo") !== "casa", conLote = ["barrio_cerrado", "edificio"].includes(val("tipo"));
+    const lugar = slug(val("direccion")) || (enLugar && slug(val("lugar_nombre"))) || slug(val("nombre")) || slug(val("localidad")) || "trabajo";
+    const lote = conLote && slug(val("lote")) ? (val("tipo") === "edificio" ? "uf-" : "lote-") + slug(val("lote")) : "";
+    return [val("codigo") || val("fecha") || today(), lugar, lote].filter(Boolean).join("_");
+  }
   const archivos = () => renombrar(baseNombre(), [["comprobante", files.comprobante], [null, files.fotos]]);
-  $("#soloArchivos").onclick = () => compartirEnTandas($("#soloArchivos"), "", archivos());
+  $("#soloArchivos").onclick = () => compartirArchivos($("#soloArchivos"), archivos());
   $("#descargar").onclick = () => descargar(archivos());
 
-  function check() {
+  // lo que falta para mandar el trabajo (también se guarda en la lista, para avisar en "Mandar el día")
+  function faltantes() {
     const faltan = [];
+    if (!val("codigo")) faltan.push("quién usa este celular (arriba de todo: J, S o M)");
     if (val("comprobante") === "factura" && !val("factura_de")) faltan.push("a nombre de quién es la factura");
     if (esSaldo()) {
       if (!val("saldo_de") && !val("telefono") && !val("direccion")) faltan.push("de qué trabajo es (ID, o teléfono/dirección en Cliente)");
       if (!pagos().length) faltan.push("el pago");
       if (!["no", "captura"].includes(val("comprobante")) && !val("comprobante_nro")) faltan.push("número de comprobante");
-      if (faltan.length) return confirm("Falta: " + faltan.join(", ") + ". ¿Mandar igual?");
-      return true;
+      return faltan;
     }
     if (!radio("canal")) faltan.push("canal");
     if (!radio("problema")) faltan.push("problema");
@@ -1131,8 +1266,11 @@
     if (val("estado") === "hecho" && !pesos(val("precio"))) faltan.push("precio");
     if (vueltoMonto() && !val("vuelto")) faltan.push("qué pasó con el vuelto (se le dio o lo dejó)");
     if (!["no", "captura"].includes(val("comprobante")) && !val("comprobante_nro")) faltan.push("número de comprobante");
-    if (faltan.length) return confirm("Falta: " + faltan.join(", ") + ". ¿Mandar igual?");
-    return true;
+    return faltan;
+  }
+  function check() {
+    const faltan = faltantes();
+    return !faltan.length || confirm("Falta: " + faltan.join(", ") + ". ¿Mandar igual?");
   }
 
   async function copy(text) {
@@ -1143,44 +1281,197 @@
     }
   }
 
-  $("#copiar").onclick = async () => { if (!check()) return; await copy(texto()); toast("Copiado"); };
+  $("#copiar").onclick = async () => { if (!check()) return; await copy(texto()); marcarEnviado(); toast("Copiado"); };
 
   $("#wa").onclick = () => {
     if (!check()) return;
     const n = val("wa_num").replace(/\D/g, "");
     window.open(`https://wa.me/${n}?text=${encodeURIComponent(texto())}`, "_blank");
+    marcarEnviado();
   };
 
-  $("#share").onclick = () => {
-    // si quedan tandas pendientes no vuelve a preguntar lo que falta
-    if (!colas.share && !check()) return;
-    compartirEnTandas($("#share"), texto(), archivos());
+  $("#share").onclick = async () => {
+    if (!check()) return;
+    if (await compartirTexto(texto())) marcarEnviado();
   };
 
-  $$("[data-limpiar]").forEach(b => b.onclick = async () => {
-    const which = b.dataset.limpiar;
-    if (!confirm("¿Borrar el trabajo?")) return;
-    try { localStorage.removeItem(KEYS[which]); } catch (e) {}
-    if (which === "trabajo") await borrarArchivos();
-    location.reload();
-  });
+  // ---------- lista: abrir, agregar y borrar trabajos ----------
+  // Cambiar de trabajo = guardar, marcar cuál queda abierto y recargar la página (así el formulario es siempre uno solo).
+  const IR = "destapaciones.ir"; // al recargar, llevar la pantalla al trabajo abierto
+  function recargar() { cerrando = true; try { sessionStorage.setItem(IR, "1"); } catch (e) {} location.reload(); }
+  function abrir(id) { save(); dia.actual = id; guardarDia(); recargar(); }
+  function crearTrabajo(datos) {
+    save();
+    const id = nuevoId();
+    try { if (datos) localStorage.setItem(SLOT(id), JSON.stringify(datos)); } catch (e) { toast("No hay lugar en el celular para otro trabajo"); return null; }
+    dia.lista.push(id); dia.actual = id; guardarDia();
+    recargar();
+    return id;
+  }
+  // borra un trabajo del celular (texto y fotos). Si era el abierto, abre otro (o uno nuevo vacío)
+  async function quitarDeLista(ids) {
+    cerrando = true;
+    for (const id of ids) {
+      try { localStorage.removeItem(SLOT(id)); } catch (e) {}
+      await tx("readwrite", st => st.delete("trabajo:" + id)).catch(() => {});
+      delete dia.enviados[id];
+    }
+    dia.lista = dia.lista.filter(id => !ids.includes(id));
+    if (!dia.lista.length) dia.lista.push(nuevoId());
+    if (!dia.lista.includes(dia.actual)) dia.actual = dia.lista[dia.lista.length - 1];
+    guardarDia();
+  }
+  $("#nuevoTrabajo").onclick = () => crearTrabajo(null);
+  $("#borrarTrabajo").onclick = async () => {
+    const envio = estadoEnvio(dia.actual, mensajeCompletar());
+    if (!confirm(`¿Borrar este trabajo (${codCorto(val("codigo")) || "sin código"}) del celular, con sus fotos?` +
+        (envio === "ok" ? "" : "\n\n⚠ Todavía no se mandó" + (envio === "cambio" ? " lo último que cambiaste." : ".")))) return;
+    await quitarDeLista([dia.actual]);
+    recargar();
+  };
 
   // ---------- otro trabajo, mismo cliente ----------
-  // deja el cliente (y lo que se repite en el mismo lugar el mismo día) y borra trabajo, cobros, adicionales y archivos
-  $("#otroMismoCliente").onclick = async () => {
-    if (!confirm("¿Empezar otro trabajo para el mismo cliente?\n\n" +
-        "Quedan: cliente, dirección, localidad, fecha y cómo nos conoció.\n" +
-        "Se borran: datos del trabajo, cobros, adicionales, fotos y comprobantes.\n\n" +
-        "Mandá el trabajo actual ANTES de seguir.")) return;
+  // agrega a la lista un trabajo nuevo con el cliente (y lo que se repite en el mismo lugar el mismo día). El actual queda igual.
+  $("#otroMismoCliente").onclick = () => {
     const sec = $("#tab-trabajo"), quedan = $$("#secCliente, #secCanal", sec);
     const queda = el => quedan.some(s => s.contains(el)) || ["fecha", "localidad", "partido"].includes(el.id);
     const t = { fields: {}, checks: {}, rows: [] };
     $$("input[id], select[id], textarea[id]", sec).forEach(el => { if (el.type !== "file" && queda(el)) t.fields[el.id] = el.value; });
     $$("input[type=radio], input[type=checkbox]", sec).forEach(el => { if (queda(el)) t.checks[el.name + "=" + el.value] = el.checked; });
     t.touched = [...touched].filter(k => k[0] === "@" ? $$(`input[name="${k.slice(1)}"]`, sec).some(queda) : t.fields[k] !== undefined);
-    try { localStorage.setItem(KEYS.trabajo, JSON.stringify(t)); } catch (e) {}
-    await borrarArchivos();
-    location.reload();
+    crearTrabajo(t);
+  };
+
+  // ---------- tarjetas de la lista ----------
+  const hashTxt = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  // "ok" = mandado y sin cambios; "cambio" = se mandó pero después se cambió; "" = no se mandó
+  const estadoEnvio = (id, msg) => !dia.enviados[id] ? "" : msg && dia.enviados[id] === hashTxt(msg) ? "ok" : "cambio";
+  function resumenActual() {
+    const lugar = val("direccion") || (val("tipo") !== "casa" && val("lugar_nombre")) || val("nombre") || val("localidad");
+    const lote = ["barrio_cerrado", "edificio"].includes(val("tipo")) && val("lote") ? (val("tipo") === "edificio" ? "UF " : "lote ") + val("lote") : "";
+    return { cod: val("codigo"), lugar: [lugar, lote].filter(Boolean).join(" · "), nombre: val("nombre"), estado: val("estado"),
+             precio: pesos(val("precio")), nf: files.fotos.length, nc: files.comprobante.length };
+  }
+  function pintarTarjeta(el, id, d) {
+    if (!el) return;
+    const r = (d && d.resumen) || {}, env = estadoEnvio(id, d && d.msg);
+    const adj = [r.nf && `${r.nf} foto(s)/video(s)`, r.nc && `${r.nc} comprobante(s)`].filter(Boolean).join(", ");
+    el.innerHTML = "";
+    const l1 = document.createElement("span"); l1.className = "l1";
+    l1.textContent = [codCorto(r.cod) || "—", r.lugar || "(sin dirección)", r.lugar !== r.nombre && r.nombre].filter(Boolean).join(" · ");
+    const l2 = document.createElement("span"); l2.className = "l2";
+    l2.append([r.estado === "saldo" ? "cobro de saldo" : r.estado, r.precio ? money(r.precio) : "", adj].filter(Boolean).join(" · ") + " · ");
+    const e = document.createElement("span");
+    e.className = env === "ok" ? "ok" : env === "cambio" ? "cambio" : "";
+    e.textContent = env === "ok" ? "✓ mandado" : env === "cambio" ? "✎ cambió: falta mandarlo de nuevo" : "sin mandar";
+    l2.append(e);
+    if (el.classList.contains("abierto")) l2.append(" · abierto ▾");
+    el.append(l1, l2);
+  }
+  function renderLista() {
+    const box = $("#lista"), sec = $("#tab-trabajo");
+    box.innerHTML = "";
+    dia.lista.forEach(id => {
+      const abierto = id === dia.actual;
+      const el = document.createElement(abierto ? "div" : "button");
+      el.className = "tcard" + (abierto ? " abierto" : "");
+      if (!abierto) { el.type = "button"; el.onclick = () => abrir(id); }
+      box.appendChild(el);
+      if (abierto) box.appendChild(sec); // el formulario se despliega debajo de su tarjeta
+      pintarTarjeta(el, id, abierto ? Object.assign(leerJSON(SLOT(id)) || {}, { resumen: resumenActual(), msg: mensajeCompletar() }) : leerJSON(SLOT(id)));
+    });
+    $("#diaCuenta").textContent = dia.lista.length === 1 ? "1 trabajo" : `${dia.lista.length} trabajos`;
+  }
+
+  // ---------- mandar el día ----------
+  // Un solo mensaje con el texto de todos los trabajos de la lista + los gastos del día (lo guarda la página Gastos).
+  // Los ya mandados van igual: la PC saltea lo que ya cargó y, si cambió, actualiza el mismo trabajo (por el código).
+  const SEP = "\n\n— — — — —\n\n", MAX_MSG = 30000; // WhatsApp corta los mensajes muy largos: si no entra, va en partes
+  let envioDia = null;
+  function armarDia() {
+    save();
+    const items = dia.lista.map(id => ({ id, d: leerJSON(SLOT(id)) })).filter(x => x.d && x.d.msg);
+    let gastos = "";
+    try { gastos = localStorage.getItem("destapaciones.gastos.msg") || ""; } catch (e) {}
+    const q = val("quien");
+    const linea = x => { const r = x.d.resumen || {}; return `• ${codCorto(r.cod) || "—"} ${r.lugar || ""} — ${r.estado || ""}` + (r.precio ? ` — ${money(r.precio)}` : ""); };
+    const head = [`DÍA ${today()}` + (q ? ` — carga ${q}` : "") + ` — ${items.length} trabajo(s)` + (gastos ? " + gastos" : ""),
+      ...items.map(linea)].join("\n");
+    const partes = [head, ...items.map(x => x.d.msg), ...(gastos ? [gastos] : [])], msgs = [];
+    let cur = "";
+    partes.forEach(p => { if (cur && (cur + SEP + p).length > MAX_MSG) { msgs.push(cur); cur = p; } else cur = cur ? cur + SEP + p : p; });
+    if (cur) msgs.push(cur);
+    return { items, msgs, gastos: !!gastos };
+  }
+  function marcarDiaEnviado(items) {
+    items.forEach(x => {
+      dia.enviados[x.id] = hashTxt(x.d.msg);
+      if (x.id === dia.actual) $("#enviado").value = "1";
+      else { x.d.fields = x.d.fields || {}; x.d.fields.enviado = "1"; try { localStorage.setItem(SLOT(x.id), JSON.stringify(x.d)); } catch (e) {} }
+    });
+    guardarDia();
+    save();
+    renderLista();
+  }
+  $("#mandarDia").onclick = async () => {
+    const boton = $("#mandarDia");
+    const etiqueta = boton.dataset.etiqueta || (boton.dataset.etiqueta = boton.textContent);
+    if (!envioDia) {
+      const a = armarDia();
+      if (!a.items.length) return toast("No hay trabajos cargados");
+      const faltan = a.items.filter(x => x.d.faltan && x.d.faltan.length)
+        .map(x => `• ${codCorto((x.d.resumen || {}).cod) || "—"} ${(x.d.resumen || {}).lugar || ""}: ${x.d.faltan.join(", ")}`);
+      if (faltan.length && !confirm("A estos trabajos les falta:\n\n" + faltan.join("\n") + "\n\n¿Mandar el día igual?")) return;
+      if (!a.gastos && !confirm("No hay gastos del día cargados (página Gastos del día). ¿Mandar solo los trabajos?")) return;
+      envioDia = Object.assign(a, { i: 0 });
+    }
+    const { msgs, i } = envioDia, txt = msgs[i];
+    await copy(txt);
+    if (navigator.share) {
+      try { await navigator.share({ text: txt }); }
+      catch (e) {
+        if (e.name === "AbortError") return toast("No se mandó. Tocá de nuevo cuando quieras (ya está copiado)", 5000);
+        if (e.name === "NotAllowedError") return toast("Tocá de nuevo “" + boton.textContent + "” para mandar", 5000);
+        window.open(`https://wa.me/${val("wa_num").replace(/\D/g, "")}?text=${encodeURIComponent(txt)}`, "_blank");
+      }
+    } else window.open(`https://wa.me/${val("wa_num").replace(/\D/g, "")}?text=${encodeURIComponent(txt)}`, "_blank");
+    envioDia.i = i + 1;
+    if (envioDia.i < msgs.length) {
+      boton.textContent = `📤 Mandar el día (parte ${envioDia.i + 1} de ${msgs.length})`;
+      return toast(`Es largo: va en ${msgs.length} mensajes. Tocá “Mandar el día” de nuevo para la parte ${envioDia.i + 1}.`, 8000);
+    }
+    marcarDiaEnviado(envioDia.items);
+    toast(`Día mandado: ${envioDia.items.length} trabajo(s)` + (envioDia.gastos ? " + gastos" : "") + ". Ahora las fotos: “📁 Fotos y videos del día”.", 6000);
+    envioDia = null;
+    boton.textContent = etiqueta;
+  };
+
+  // ---------- fotos y videos del día ----------
+  // todos los archivos de la lista, renombrados con el código de cada trabajo (para subirlos a OneDrive, carpeta media)
+  async function archivosDelDia() {
+    const out = [];
+    for (const id of dia.lista) {
+      if (id === dia.actual) { out.push(...archivos()); continue; }
+      const d = leerJSON(SLOT(id)) || {};
+      const r = await tx("readonly", st => st.get("trabajo:" + id)).catch(() => null);
+      const comoFile = l => (l || []).map(x => new File([x.blob], x.name, { type: x.type, lastModified: x.lastModified }));
+      out.push(...renombrar(d.base || id, [["comprobante", comoFile(r && r.comprobante)], [null, comoFile(r && r.fotos)]]));
+    }
+    return out;
+  }
+  $("#fotosDia").onclick = async () => compartirArchivos($("#fotosDia"), await archivosDelDia());
+  $("#descargarDia").onclick = async () => descargar(await archivosDelDia());
+
+  // ---------- sacar de la lista lo ya mandado ----------
+  $("#limpiarMandados").onclick = async () => {
+    save();
+    const ids = dia.lista.filter(id => estadoEnvio(id, (leerJSON(SLOT(id)) || {}).msg) === "ok");
+    if (!ids.length) return toast("No hay trabajos mandados sin cambios para sacar");
+    const cods = ids.map(id => codCorto(((leerJSON(SLOT(id)) || {}).resumen || {}).cod) || "—").join(", ");
+    if (!confirm(`Se borran del celular ${ids.length} trabajo(s) ya mandados, con sus fotos: ${cods}.\n\n` +
+        "¿Ya subiste las fotos y videos a OneDrive? Si no, Cancelar y tocá “📁 Fotos y videos del día”.")) return;
+    await quitarDeLista(ids);
+    recargar();
   };
 
   // ---------- pasar a otro / completar ----------
@@ -1202,6 +1493,8 @@
     const d = { f, c, p: pagosLlenos(), a: agregados() };
     if (precioManual && f.precio) d.pm = 1;
     if (metrosManual && f.metros) d.mm = 1;
+    if (val("codigo")) d.cc = val("codigo"); // código de calle: la PC lo usa para no cargar dos veces el mismo trabajo
+    if (val("codigo_otros")) d.cco = val("codigo_otros").split(";");
     d.r = filaCSV(); // fila completa (con valores por defecto) para herramientas/cargar.py
     return "DT1." + b64e(JSON.stringify(d));
   }
@@ -1289,27 +1582,81 @@
     toast(`Completado: ${acciones.length} dato(s)` + (conflictos.length ? `, ${conflictos.length} con diferencias` : ""));
   }
 
-  function recibir(txt) {
-    const d = leerCodigo(txt);
-    if (!d) return toast(/GS1\./.test(txt) ? "Eso son gastos: recibilos en Gastos del día" : "No encontré datos en lo que pegaste");
+  // ---------- recibir uno o varios trabajos ----------
+  // Cada código DT1 va a su trabajo de la lista: por el código de calle; si viene de un celular sin código, por teléfono o
+  // dirección del trabajo abierto. Si no está en la lista, se agrega como trabajo nuevo (nunca se borra el que estaba).
+  // Para completar otro trabajo hay que abrirlo (recargar): lo que falta procesar queda en sessionStorage (PEND).
+  function codigosDT1(txt) { // igual que codigos() de cargar.py: tolera que WhatsApp parta el código en varias líneas
+    const out = [], lineas = String(txt || "").split(/\r?\n/);
+    lineas.forEach((l, i) => {
+      const m = l.match(/DT1\.([A-Za-z0-9+/=]*)\s*$/);
+      if (!m) return;
+      let cod = m[1];
+      for (const sig of lineas.slice(i + 1)) {
+        const s = sig.trim();
+        if (!s || !/^[A-Za-z0-9+/=]+$/.test(s) || cod.endsWith("=")) break;
+        cod += s;
+      }
+      out.push("DT1." + cod);
+    });
+    return out;
+  }
+  const abiertoVacio = () => !touched.size && !files.fotos.length && !files.comprobante.length && !pagosLlenos().length;
+  function mismoClienteAbierto(d) {
     const dig = s => String(s || "").replace(/\D/g, "");
     const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
     const f = d.f || {};
     const hayTel = f.telefono && val("telefono"), hayDir = f.direccion && val("direccion");
-    const mismoTel = hayTel && dig(f.telefono) === dig(val("telefono"));
-    const mismaDir = hayDir && norm(f.direccion) === norm(val("direccion"));
-    if ((hayTel || hayDir) && !mismoTel && !mismaDir) {
-      const quien = f.nombre || f.direccion || f.telefono;
-      if (confirm(`Lo que recibiste parece de otro trabajo (${quien}).\n\n` +
-          "Aceptar: borrar el trabajo que tenés cargado y empezar con lo recibido.\n" +
-          "Cancelar: no hacer nada (si el actual no lo mandaste, mandalo antes).")) {
-        try { localStorage.removeItem(KEYS.trabajo); sessionStorage.setItem(PEND, String(txt)); } catch (e) {}
-        borrarArchivos().then(() => location.reload());
+    if (!hayTel && !hayDir) return true;
+    return (hayTel && dig(f.telefono) === dig(val("telefono"))) || (hayDir && norm(f.direccion) === norm(val("direccion")));
+  }
+  // id del trabajo de la lista al que va lo recibido, o null = agregar uno nuevo
+  function destino(d) {
+    const cods = [d.cc, ...(d.cco || [])].filter(Boolean);
+    if (cods.length) {
+      if (mismoCodigo(d)) return dia.actual;
+      for (const id of dia.lista) {
+        const fl = (leerJSON(SLOT(id)) || {}).fields || {};
+        const suyos = [fl.codigo, ...String(fl.codigo_otros || "").split(";")].filter(Boolean);
+        if (id !== dia.actual && cods.some(c => suyos.includes(c))) return id;
       }
+    } else if (mismoClienteAbierto(d)) return dia.actual;
+    return abiertoVacio() ? dia.actual : null;
+  }
+  function procesarCola(cola, objetivo, hechos) {
+    while (cola.length) {
+      const d = leerCodigo(cola[0]);
+      if (!d) { cola.shift(); toast("Un código vino cortado (¿se copió entero?): lo salteo", 5000); continue; }
+      // recién abierto para esto: va acá aunque no coincida (si no, se repetiría para siempre)
+      const id = objetivo === dia.actual ? dia.actual : destino(d);
+      objetivo = null;
+      if (id === dia.actual) {
+        unirCodigo(d, abiertoVacio());
+        aplicar(d);
+        cola.shift(); hechos++;
+        continue;
+      }
+      // va a otro trabajo (o a uno nuevo): se abre y se sigue después de recargar
+      const nuevo = id || nuevoId();
+      try { sessionStorage.setItem(PEND, JSON.stringify({ cola, objetivo: nuevo, hechos })); } catch (e) {}
+      save();
+      if (!id) dia.lista.push(nuevo);
+      dia.actual = nuevo; guardarDia();
+      recargar();
       return;
     }
-    aplicar(d);
+    renderLista();
+    if (hechos > 1) toast(`Recibidos ${hechos} trabajos: están en la lista`, 5000);
+  }
+  function recibir(txt) {
+    const cola = codigosDT1(txt);
+    if (!cola.length) {
+      if (/DT1\./.test(txt)) return toast("El código vino cortado: copiá el mensaje entero");
+      return toast(/GS1\./.test(txt) ? "Eso son gastos: recibilos en Gastos del día" : "No encontré datos en lo que pegaste");
+    }
+    if (/GS1\./.test(txt)) setTimeout(() => toast("Los gastos del mensaje recibilos en Gastos del día", 5000), 2600);
     $(".imp_txt").value = "";
+    procesarCola(cola, null, 0);
   }
 
   $("#recibir").onclick = () => { recibir($(".imp_txt").value); if (!$(".imp_txt").value) $("#recibirPanel").classList.add("hidden"); };
@@ -1322,12 +1669,19 @@
 
   load();
   update();
+  renderLista();
   cargarArchivos();
+  try { if (sessionStorage.getItem(IR)) { sessionStorage.removeItem(IR); $("#lista .abierto").scrollIntoView(); } } catch (e) {}
 
-  // datos recibidos que quedaron pendientes al reemplazar otro trabajo
+  // trabajos recibidos que quedaron pendientes al abrir otro de la lista
   let entrante = null;
   try { entrante = sessionStorage.getItem(PEND); sessionStorage.removeItem(PEND); } catch (e) {}
-  if (entrante) recibir(entrante);
+  if (entrante) {
+    let p = null;
+    try { p = JSON.parse(entrante); } catch (e) {}
+    if (p && Array.isArray(p.cola)) procesarCola(p.cola, p.objetivo, p.hechos || 0);
+    else recibir(entrante); // formato anterior: el texto pegado
+  }
 })();
 </script>
 <script>

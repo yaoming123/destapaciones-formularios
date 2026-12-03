@@ -117,8 +117,10 @@
     <div class="body">
       <label>Notas <textarea id="g_notas"></textarea></label>
       <pre id="preview-gastos"></pre>
-      <p class="hint">“Compartir” manda el texto con los tickets (en el celular). “WhatsApp” manda solo el texto.
-        Si son muchos tickets, se mandan en tandas (un toque por tanda).</p>
+      <p class="hint">Al final del día, “📤 Mandar el día” (en Trabajo) manda estos gastos junto con todos los trabajos.
+        Acá “Copiar”, “WhatsApp” y “Compartir” mandan solo el texto de los gastos. Los tickets van <b>solo a OneDrive</b>
+        (carpeta media) con “📁 Mandar los tickets”; si son muchos, en tandas (un toque por tanda).</p>
+      <button type="button" id="ticketsOneDrive">📁 Mandar los tickets (OneDrive)</button>
       <button type="button" id="descargar">⬇ Descargar los tickets al celular</button>
       <button type="button" class="link" id="limpiar">Limpiar gastos</button>
     </div>
@@ -331,35 +333,26 @@
     try { return await Promise.all(fs.map(achicarFoto)); } finally { preparando--; }
   }
   const claveArch = f => (f.name || "").replace(/\.[^.]*$/, "") + "|" + f.lastModified;
-  // envío en tandas: si no entra todo en una, el botón queda "Compartir 2/3" y cada toque manda la siguiente
+  // archivos (solo con el botón de OneDrive): en tandas; si no entra todo en una, el botón queda "… 2/3" y cada toque manda la siguiente
   const colas = {};
-  async function compartirEnTandas(boton, text, fs) {
+  async function compartirArchivos(boton, fs) {
     const etiqueta = boton.dataset.etiqueta || (boton.dataset.etiqueta = boton.textContent);
     const fin = () => { delete colas[boton.id]; boton.textContent = etiqueta; };
     if (preparando) return toast("Esperá un momento: se están preparando las fotos");
-    if (!navigator.share) {
-      if (text) await copy(text);
-      return toast(fs.length ? "Este navegador no comparte: usá ⬇ Descargar" + (text ? " (texto copiado)" : "") : "Este navegador no comparte: texto copiado");
-    }
-    const firma = (text || "") + "#" + fs.map(f => f.name + "|" + f.size).join(",");
+    if (!fs.length) return toast("No hay archivos cargados");
+    if (!navigator.share) return toast("Este navegador no comparte archivos: usá ⬇ Descargar");
+    const firma = fs.map(f => f.name + "|" + f.size).join(",");
     let c = colas[boton.id];
     if (!c || c.firma !== firma) {
       const { tandas, fuera } = armarTandas(fs);
       c = colas[boton.id] = { firma, tandas, fuera, i: 0 };
     }
     const { tandas, fuera } = c, i = c.i;
-    if (!tandas.length && !text) {
-      fin();
-      return toast(fs.length ? "Estos archivos no se pueden compartir desde acá: usá ⬇ Descargar" : "No hay archivos cargados");
-    }
-    const data = {};
-    if (i === 0 && text) data.text = text;
-    if (tandas[i]) data.files = tandas[i];
+    if (!tandas.length) { fin(); return toast("Estos archivos no se pueden compartir desde acá: usá ⬇ Descargar", 5000); }
     try {
-      if (data.text && data.files) await copy(text); // algunas apps descartan el texto si van archivos
-      await navigator.share(data);
+      await navigator.share({ files: tandas[i] });
     } catch (e) {
-      // NotAllowedError: Chrome no lo dejó (p. ej. tras el aviso de "Falta…"). Queda armado: el próximo toque lo manda
+      // NotAllowedError: Chrome no lo dejó (tardó en preparar). Queda armado: el próximo toque lo manda
       if (e.name === "NotAllowedError") toast("Tocá de nuevo “" + boton.textContent + "” para mandar", 5000);
       else if (e.name !== "AbortError") { fin(); toast("No se pudo compartir: probá de nuevo o usá ⬇ Descargar", 5000); }
       return;
@@ -371,9 +364,18 @@
       toast(`Faltan ${tandas.length - c.i} tanda(s) de archivos: tocá “${boton.textContent}”.` + avisoFuera, 9000);
     } else {
       fin();
-      if (avisoFuera) toast("Fotos enviadas. " + avisoFuera.trim(), 9000);
-      else if (i > 0) toast("Listo: se mandaron todas las tandas");
-      else if (data.text && data.files) toast("Si el texto no aparece, pegalo: ya está copiado");
+      if (avisoFuera) toast("Archivos enviados. " + avisoFuera.trim(), 9000);
+      else toast(i > 0 ? "Listo: se mandaron todas las tandas" : "Listo");
+    }
+  }
+  // texto (Compartir): solo el texto, nunca archivos. Queda copiado por si la app no lo toma. true = se mandó
+  async function compartirTexto(text) {
+    await copy(text);
+    if (!navigator.share) { toast("Texto copiado: pegalo en WhatsApp"); return true; }
+    try { await navigator.share({ text }); return true; }
+    catch (e) {
+      if (e.name !== "AbortError") toast("No se pudo compartir: el texto quedó copiado, pegalo en WhatsApp", 5000);
+      return false;
     }
   }
   // aviso simple de lo que quedó afuera (casi siempre videos largos: Chrome no deja mandar más de 50 MB por vez)
@@ -381,7 +383,7 @@
     if (!fuera.length) return "";
     const v = fuera.filter(f => clase(f) === "video").length, o = fuera.length - v;
     const que = [v && `${v} video(s) pesan demasiado`, o && `${o} archivo(s) no se pueden mandar desde la página`].filter(Boolean).join(" y ");
-    return ` ${que}: tocá “⬇ Descargar” y mandalos desde la app Archivos (carpeta Descargas) por WhatsApp como documento o a OneDrive.`;
+    return ` ${que}: tocá “⬇ Descargar” y subilos a OneDrive (carpeta media) desde la app Archivos (carpeta Descargas).`;
   }
   // descarga los archivos (ya renombrados) a la carpeta Descargas del celular: de ahí se suben a OneDrive/Drive o se adjuntan
   async function descargar(fs) {
@@ -399,6 +401,7 @@
   const archivos = () => $$(".gasto").flatMap((n, i) =>
     renombrar(`${val("g_fecha") || today()}_g${i + 1}-${slug($(".g_tipo", n).value)}`, [["ticket", tickets.get(n) || []]]));
   $("#descargar").onclick = () => descargar(archivos());
+  $("#ticketsOneDrive").onclick = () => compartirArchivos($("#ticketsOneDrive"), archivos());
 
   // ---------- mensaje ----------
   function textoGastos() {
@@ -440,6 +443,8 @@
       localStorage.setItem(KEYS.gastos, JSON.stringify({
         fields: { g_fecha: val("g_fecha"), g_notas: $("#g_notas").value }, quien: radio("quien"),
         gastos: $$(".gasto").map(datosFila) }));
+      // para "📤 Mandar el día" de la página Trabajo (manda los trabajos y estos gastos en un solo mensaje)
+      localStorage.setItem("destapaciones.gastos.msg", filasLlenas().length ? mensaje() : "");
       const a = get(KEYS.ajustes) || {};
       a.wa_num = val("wa_num");
       localStorage.setItem(KEYS.ajustes, JSON.stringify(a));
@@ -500,10 +505,9 @@
     const n = val("wa_num").replace(/\D/g, "");
     window.open(`https://wa.me/${n}?text=${encodeURIComponent(mensaje())}`, "_blank");
   };
-  $("#share").onclick = () => {
-    // si quedan tandas pendientes no vuelve a preguntar lo que falta
-    if (!colas.share && !check()) return;
-    compartirEnTandas($("#share"), mensaje(), archivos());
+  $("#share").onclick = async () => {
+    if (!check()) return;
+    compartirTexto(mensaje());
   };
   $("#limpiar").onclick = () => {
     if (!confirm("¿Borrar los gastos?")) return;
