@@ -210,10 +210,12 @@
   const tickets = new WeakMap(); // fila -> archivos
 
   // ---------- filas ----------
+  const nuevoId = () => "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   function addRow(data) {
     const node = $("#tplGasto").content.firstElementChild.cloneNode(true);
     $("#gastos").appendChild(node);
     tickets.set(node, []);
+    node.dataset.id = (data && data.id) || nuevoId();
     if (!data && radio("quien")) $(".g_pago", node).value = radio("quien");
     if (data) CAMPOS.forEach(c => { if (data[c] != null) $("." + c, node).value = data[c]; });
     $(".del", node).onclick = () => { node.remove(); update(); };
@@ -437,12 +439,62 @@
     $("#gTotal").textContent = money(filasLlenas().reduce((a, g) => a + pesos(g.g_monto), 0));
     $("#preview-gastos").textContent = textoGastos();
     if (!cargando) save();
+    guardarTickets();
+  }
+
+  // ---------- tickets guardados en el celular ----------
+  // IndexedDB (localStorage no aguanta fotos), la misma base que las fotos de Trabajo, clave "gastos":
+  // { id del gasto: [archivos] }. Se escribe solo cuando cambian los tickets o se borra un gasto.
+  const ARCH = { db: "destapaciones.archivos", store: "archivos", key: "gastos" };
+  let dbP = null;
+  const abrirDB = () => dbP || (dbP = new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error("sin IndexedDB"));
+    const r = indexedDB.open(ARCH.db, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(ARCH.store);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  async function tx(modo, fn) {
+    const db = await abrirDB();
+    return new Promise((res, rej) => {
+      const t = db.transaction(ARCH.store, modo), st = t.objectStore(ARCH.store);
+      const r = fn(st);
+      t.oncomplete = () => res(r && r.result);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  }
+  let cargandoTickets = true, firmaTickets = "";
+  function guardarTickets() {
+    if (cargandoTickets) return; // todavía no se leyeron los guardados: no pisarlos
+    const filas = $$(".gasto").filter(n => (tickets.get(n) || []).length);
+    const firma = filas.map(n => n.dataset.id + ":" + tickets.get(n).map(claveArch).join(",")).join(";");
+    if (firma === firmaTickets) return;
+    firmaTickets = firma;
+    const plano = fs => fs.map(f => ({ name: f.name, type: f.type, lastModified: f.lastModified, blob: f }));
+    const datos = Object.fromEntries(filas.map(n => [n.dataset.id, plano(tickets.get(n))]));
+    tx("readwrite", st => filas.length ? st.put(datos, ARCH.key) : st.delete(ARCH.key))
+      .catch(() => { firmaTickets = ""; toast("No se pudieron guardar los tickets en el celular"); });
+  }
+  async function cargarTickets() {
+    try {
+      const d = await tx("readonly", st => st.get(ARCH.key));
+      if (d) $$(".gasto").forEach(n => {
+        const fs = d[n.dataset.id];
+        if (!fs || !fs.length) return;
+        tickets.set(n, fs.map(x => new File([x.blob], x.name, { type: x.type, lastModified: x.lastModified })));
+        pintar(n);
+      });
+    } catch (e) {}
+    firmaTickets = $$(".gasto").filter(n => (tickets.get(n) || []).length)
+      .map(n => n.dataset.id + ":" + tickets.get(n).map(claveArch).join(",")).join(";");
+    cargandoTickets = false;
+    update();
   }
   function save() {
     try {
       localStorage.setItem(KEYS.gastos, JSON.stringify({
         fields: { g_fecha: val("g_fecha"), g_notas: $("#g_notas").value }, quien: radio("quien"),
-        gastos: $$(".gasto").map(datosFila) }));
+        gastos: $$(".gasto").map(n => Object.assign(datosFila(n), { id: n.dataset.id })) }));
       // para "📤 Mandar el día" de la página Trabajo (manda los trabajos y estos gastos en un solo mensaje)
       localStorage.setItem("destapaciones.gastos.msg", filasLlenas().length ? mensaje() : "");
       const a = get(KEYS.ajustes) || {};
@@ -509,9 +561,11 @@
     if (!check()) return;
     compartirTexto(mensaje());
   };
-  $("#limpiar").onclick = () => {
-    if (!confirm("¿Borrar los gastos?")) return;
-    try { localStorage.removeItem(KEYS.gastos); } catch (e) {}
+  $("#limpiar").onclick = async () => {
+    if (!confirm("¿Borrar los gastos (y sus tickets guardados en el celular)?")) return;
+    cargandoTickets = true; // que no se vuelvan a guardar
+    try { localStorage.removeItem(KEYS.gastos); localStorage.removeItem("destapaciones.gastos.msg"); } catch (e) {}
+    await tx("readwrite", st => st.delete(ARCH.key)).catch(() => {});
     location.reload();
   };
 
@@ -558,6 +612,7 @@
 
   load();
   update();
+  cargarTickets();
 })();
 </script>
 <script>
