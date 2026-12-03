@@ -1,0 +1,1206 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6feb">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<title>Cargar — Destapaciones</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1d2125; --muted: #626f7a; --line: #d9dde2;
+    --accent: #1f6feb; --ok: #1a7f37; --warn: #b35900; --wa: #1fa855;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --card: #1b2026; --text: #e6e9ec; --muted: #9aa5b0; --line: #2f3740;
+            --accent: #4c8dff; --ok: #3fb950; --warn: #f0883e; --wa: #25d366; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 0 12px 120px; }
+  .tabs { position: sticky; top: 0; z-index: 5; background: var(--bg); display: grid;
+          grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0; }
+  .tabs button { font-weight: 600; }
+  .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+  summary { padding: 14px 16px; font-weight: 600; cursor: pointer; list-style: none;
+            display: flex; justify-content: space-between; align-items: center; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "▾"; color: var(--muted); }
+  details:not([open]) summary::after { content: "▸"; }
+  .body { padding: 0 16px 16px; display: grid; gap: 12px; }
+  .row { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  .row3 { display: grid; gap: 10px; grid-template-columns: 1fr 1fr 1fr; }
+  label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+  input, select, textarea {
+    width: 100%; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 44px; }
+  textarea { min-height: 70px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips label { display: block; }
+  .chips input { display: none; }
+  .chips span { display: inline-block; padding: 8px 14px; border: 1px solid var(--line);
+                border-radius: 999px; color: var(--text); background: var(--bg); cursor: pointer; }
+  .chips input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .hint { font-size: .8rem; color: var(--muted); margin: 0; }
+  .total { display: flex; justify-content: space-between; align-items: baseline;
+           padding: 10px 12px; border-radius: 8px; background: var(--bg); font-weight: 600; }
+  .total.pend { color: var(--warn); }
+  .total.ok { color: var(--ok); }
+  .item { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 10px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; color: var(--muted); }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+           color: var(--text); padding: 10px 14px; min-height: 44px; cursor: pointer; }
+  button.link { border: none; background: none; color: var(--accent); padding: 4px 0; min-height: 0; justify-self: start; }
+  button.del { border: none; background: none; color: var(--muted); min-height: 0; padding: 2px 6px; }
+  .hidden { display: none !important; }
+  .withbtn { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  .withbtn .now { padding: 6px 12px; font-size: .85rem; }
+  pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); border-radius: 8px;
+        padding: 12px; margin: 0; font: .85rem/1.45 ui-monospace, Consolas, monospace; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card);
+         border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .bar .botones { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .bar .recibir { max-width: 640px; margin: 0 auto 10px; display: grid; gap: 8px; }
+  .bar .recibir textarea { min-height: 90px; max-height: 30vh; }
+  .bar button { font-weight: 600; font-size: .9rem; }
+  .bar .wa { background: var(--wa); border-color: var(--wa); color: #fff; }
+  .bar .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tomar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tomar label { display: grid; place-items: center; text-align: center; min-height: 44px; padding: 8px 6px;
+                 border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; }
+  .tomar input { display: none; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .thumbs img, .thumbs video, .thumbs .doc { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
+  .thumbs .thumb { position: relative; display: block; }
+  .thumbs .quitar { position: absolute; top: 2px; right: 2px; min-height: 0; padding: 0 6px; font-size: .75rem;
+                    line-height: 1.6; border: none; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; }
+  .thumbs .doc { display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line);
+                 font-size: .7rem; color: var(--muted); text-align: center; padding: 4px; overflow: hidden; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--text);
+           color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: .9rem; opacity: 0;
+           transition: opacity .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; }
+  .tabs a { display: grid; place-items: center; text-decoration: none; font-weight: 600; border-radius: 10px;
+           border: 1px solid var(--line); background: var(--card); color: var(--text); min-height: 44px; }
+  .tabs a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <nav class="tabs">
+    <a href="cargar-trabajo.html" role="button" aria-current="page">Trabajo</a>
+    <a href="gastos-dia.html" role="button">Gastos del día</a>
+  </nav>
+
+  <!-- ===================== PESTAÑA TRABAJO ===================== -->
+  <section id="tab-trabajo" data-form="trabajo">
+
+  <details>
+    <summary>Trabajo</summary>
+    <div class="body">
+      <div class="row">
+        <label>Fecha del trabajo <input type="date" id="fecha"></label>
+        <label>Estado
+          <select id="estado">
+            <option value="hecho">hecho</option>
+            <option value="agendado">agendado</option>
+            <option value="garantia">garantía (vuelta)</option>
+            <option value="cancelado">cancelado</option>
+            <option value="saldo">cobro de saldo pendiente</option>
+          </select>
+        </label>
+      </div>
+      <label id="garantiaDeWrap" class="hidden">ID del trabajo original <input id="garantia_de" placeholder="T-2026-0001"></label>
+      <div id="saldoWrap" class="hidden" style="display:grid;gap:10px">
+        <label>¿De qué trabajo es el saldo? (ID, si lo sabés) <input id="saldo_de" placeholder="T-2026-0001"></label>
+        <p class="hint">Para cobrar lo que quedó debiendo un trabajo ya cargado. Si no sabés el ID, poné el teléfono o la dirección en Cliente: la PC lo busca. Cargá el saldo que debía y los pagos en Precio y cobro.</p>
+      </div>
+      <div class="row">
+        <label>Fecha del llamado <input type="date" id="fecha_llamado"></label>
+        <label>Hora del llamado
+          <span class="withbtn"><input type="time" id="hora_llamado"><button type="button" class="now" data-now="hora_llamado">Ahora</button></span>
+        </label>
+      </div>
+      <p class="hint">Si no sabés cuándo llamaron, dejalo vacío (lo completa la telefonista).</p>
+      <div class="row">
+        <label>Hora de llegada
+          <span class="withbtn"><input type="time" id="hora_llegada"><button type="button" class="now" data-now="hora_llegada">Ahora</button></span>
+        </label>
+        <label>Hora en que terminamos
+          <span class="withbtn"><input type="time" id="hora_fin"><button type="button" class="now" data-now="hora_fin">Ahora</button></span>
+        </label>
+      </div>
+      <div class="total" id="duracionBox"><span>Duración en el domicilio</span><span id="duracionTxt">—</span></div>
+      <div>
+        <p class="hint">Salieron</p>
+        <div class="chips">
+          <label><input type="checkbox" name="salieron" value="J" checked><span>J</span></label>
+          <label><input type="checkbox" name="salieron" value="S" checked><span>S</span></label>
+          <label><input type="checkbox" name="salieron" value="otro" id="salOtro"><span>Otro</span></label>
+        </div>
+      </div>
+      <label id="salOtroWrap" class="hidden">¿Quién? (nombre, separá con coma si son varios) <input id="salieron_otro"></label>
+      <div class="row">
+        <label>Localidad <input id="localidad" list="localidades" placeholder="Banfield"></label>
+        <label>Partido <input id="partido" list="partidos" placeholder="Lomas de Zamora"></label>
+      </div>
+      <div>
+        <p class="hint">Problema</p>
+        <div class="chips">
+          <label><input type="radio" name="problema" value="cloaca"><span>Cloaca</span></label>
+          <label><input type="radio" name="problema" value="pileta_cocina"><span>Pileta cocina</span></label>
+          <label><input type="radio" name="problema" value="baño"><span>Baño</span></label>
+          <label><input type="radio" name="problema" value="inodoro"><span>Inodoro</span></label>
+          <label><input type="radio" name="problema" value="pluvial"><span>Pluvial</span></label>
+          <label><input type="radio" name="problema" value="camara"><span>Cámara</span></label>
+          <label><input type="radio" name="problema" value="septica"><span>Séptica</span></label>
+          <label><input type="radio" name="problema" value="otro"><span>Otro</span></label>
+        </div>
+      </div>
+      <label id="probOtroWrap" class="hidden">¿Qué problema o servicio? <input id="problema_otro" placeholder="Desagote de pozo, limpieza de tanque…"></label>
+      <label>Qué se hizo <textarea id="descripcion" placeholder="Raíces en la cloaca, se pasó cinta de 22 desde la cámara…"></textarea></label>
+      <div>
+        <p class="hint">Complejidad</p>
+        <div class="chips">
+          <label><input type="radio" name="complejidad" value="baja"><span>Baja</span></label>
+          <label><input type="radio" name="complejidad" value="media"><span>Media</span></label>
+          <label><input type="radio" name="complejidad" value="alta"><span>Alta</span></label>
+        </div>
+      </div>
+      <div>
+        <p class="hint">Cintas usadas</p>
+        <div class="chips">
+          <label><input type="checkbox" name="cinta" value="22" id="cinta22"><span>22 mm</span></label>
+          <label><input type="checkbox" name="cinta" value="16" id="cinta16"><span>16 mm</span></label>
+        </div>
+      </div>
+      <div class="row hidden" id="cinta22Wrap">
+        <label>22 mm de 5 m (cantidad) <input type="number" id="c22_5" inputmode="numeric" min="0" value="1"></label>
+        <label>22 mm de 4.5 m (cantidad) <input type="number" id="c22_45" inputmode="numeric" min="0" value="0"></label>
+      </div>
+      <div class="row hidden" id="cinta16Wrap">
+        <label>16 mm de 5 m (cantidad) <input type="number" id="c16_5" inputmode="numeric" min="0" value="1"></label>
+        <label>16 mm de 4.5 m (cantidad) <input type="number" id="c16_45" inputmode="numeric" min="0" value="0"></label>
+      </div>
+      <div class="row">
+        <label>Seguro laboral
+          <select id="seguro_laboral"><option value="no">no</option><option value="si">sí</option></select>
+        </label>
+        <label>Garantía (días) <input type="number" id="garantia_dias" inputmode="numeric" min="0"></label>
+      </div>
+      <div>Fotos y videos (domicilio, cámaras, el trabajo, antes y después…)</div>
+      <div class="tomar">
+        <label>📷 Sacar foto<input type="file" data-files="fotos" accept="image/*" capture="environment"></label>
+        <label>🎥 Grabar video<input type="file" data-files="fotos" accept="video/*" capture="environment"></label>
+        <label>🖼 Galería<input type="file" data-files="fotos" accept="image/*,video/*" multiple></label>
+      </div>
+      <div class="thumbs" data-thumbs="fotos"></div>
+      <button type="button" id="soloArchivos">📁 Mandar solo los archivos (OneDrive, Drive…)</button>
+      <p class="hint">Se mandan renombrados: fecha_dirección_foto-01.jpg, comprobante-01.pdf…</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Precio y cobro</summary>
+    <div class="body">
+      <div id="calcWrap" style="display:grid;gap:12px">
+      <div class="row">
+        <label>Metros trabajados <input type="number" id="metros" inputmode="decimal" step="0.5" min="0"></label>
+        <label>Precio base $ <input type="text" id="precio_base" data-money inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <div class="row">
+        <label>Base incluye hasta (m) <input type="number" id="metros_base" inputmode="decimal" step="0.5" min="0"></label>
+        <label>$ por metro extra <input type="text" id="precio_metro_extra" data-money inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <p class="hint">Los metros se calculan con las cintas usadas (podés cambiarlos a mano).</p>
+      <div id="agregados"></div>
+      <button type="button" class="link" id="addAgregado">+ Agregar adicional (silicona, tornillos, seguro laboral, urgencia…)</button>
+      </div>
+      <div class="row">
+        <label id="promoWrap">Promo / descuento $ <input type="text" id="promo" data-money inputmode="numeric" autocomplete="off"></label>
+        <label><span id="precioLab">Precio final $</span> <input type="text" id="precio" data-money inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <p class="hint" id="precioHint">Base + metros extra × $ por metro extra + adicionales − descuento. Vienen cargados con los precios vigentes; podés cambiarlos para este trabajo o escribir el precio a mano.</p>
+
+      <div id="pagos"></div>
+      <button type="button" class="link" id="addPago">+ Agregar pago</button>
+
+      <div class="total" id="pendienteBox"><span>Falta cobrar</span><span id="pendiente">$0</span></div>
+      <div id="pendWrap" class="hidden" style="display:grid;gap:10px">
+        <label>Cómo se cobra lo que falta
+          <input id="pend_como" placeholder="Pasar con posnet cuando estemos por la zona / transfiere">
+        </label>
+        <label>Para cuándo (aprox.) <input type="date" id="pend_fecha"></label>
+      </div>
+      <div id="vueltoWrap" class="hidden" style="display:grid;gap:10px">
+        <div class="total pend"><span>Vuelto (cobrado de más)</span><span id="vueltoTxt">$0</span></div>
+        <label>¿Qué pasó con el vuelto?
+          <select id="vuelto">
+            <option value="">— elegir —</option>
+            <option value="dado">se le dio el vuelto</option>
+            <option value="dejo">lo dejó el cliente (el precio final queda igual a lo cobrado)</option>
+          </select>
+        </label>
+        <p class="hint" id="vueltoHint"></p>
+      </div>
+
+      <div class="row">
+        <label>Comprobante
+          <select id="comprobante">
+            <option value="no">ninguno</option>
+            <option value="factura">factura (fiscal)</option>
+            <option value="no_fiscal">comprobante sin validez fiscal</option>
+            <option value="ticket">ticket</option>
+            <option value="recibo">recibo (talonario o electrónico)</option>
+            <option value="captura">solo captura de pago</option>
+          </select>
+        </label>
+        <label id="compNroWrap" class="hidden">Número <input id="comprobante_nro" placeholder="00001-00000510"></label>
+      </div>
+      <div id="facturaWrap" class="row hidden">
+        <label>Factura de (monotributo)
+          <select id="factura_de">
+            <option value="">— elegir —</option>
+            <option value="J">Jonathan</option>
+            <option value="otro">otro</option>
+          </select>
+        </label>
+        <label id="facturaOtroWrap" class="hidden">¿Quién? <input id="factura_otro" placeholder="Nombre"></label>
+      </div>
+      <div id="compFilesWrap" class="hidden" style="display:grid;gap:10px">
+        <label>Comprobantes (capturas de link de pago, QR o transferencia, PDF, factura o comprobante emitido…)
+          <input type="file" data-files="comprobante" accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv" multiple>
+        </label>
+        <div class="thumbs" data-thumbs="comprobante"></div>
+      </div>
+    </div>
+  </details>
+
+  <details>
+    <summary>¿Cómo nos conoció?</summary>
+    <div class="body">
+      <div class="chips">
+        <label><input type="radio" name="canal" value="google_ads"><span>Google Ads</span></label>
+        <label><input type="radio" name="canal" value="fb_grupo"><span>FB grupo</span></label>
+        <label><input type="radio" name="canal" value="fb_pagina"><span>FB página</span></label>
+        <label><input type="radio" name="canal" value="instagram"><span>Instagram</span></label>
+        <label><input type="radio" name="canal" value="web"><span>Web</span></label>
+        <label><input type="radio" name="canal" value="web_exp"><span>Web experimento</span></label>
+        <label><input type="radio" name="canal" value="folleto"><span>Folleto</span></label>
+        <label><input type="radio" name="canal" value="recomendacion"><span>Recomendación</span></label>
+        <label><input type="radio" name="canal" value="cliente_repetido"><span>Ya era cliente</span></label>
+        <label><input type="radio" name="canal" value="otro"><span>Otro</span></label>
+      </div>
+      <div class="row">
+        <label>Detalle <input id="canal_detalle" placeholder="Grupo Vecinos de Temperley"></label>
+        <label>Línea (tel. por el que llamó) <input id="linea" inputmode="tel"></label>
+      </div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Cliente</summary>
+    <div class="body">
+      <div class="chips">
+        <label><input type="radio" name="cli_alta" value="nuevo" checked><span>Nuevo</span></label>
+        <label><input type="radio" name="cli_alta" value="existente"><span>Ya existe</span></label>
+      </div>
+      <label id="cliIdWrap" class="hidden">ID del cliente (si lo sabés) <input id="cliente_id" placeholder="C-0001"></label>
+      <div class="row">
+        <label>Nombre <input id="nombre" autocomplete="off"></label>
+        <label>Teléfono <input id="telefono" inputmode="tel"></label>
+      </div>
+      <div class="row">
+        <label>Teléfono 2 <input id="telefono_2" inputmode="tel"></label>
+        <label>Tipo
+          <select id="tipo">
+            <option value="casa">casa</option><option value="edificio">edificio</option>
+            <option value="comercio">comercio</option><option value="industria">industria</option>
+            <option value="barrio_cerrado">barrio cerrado</option>
+          </select>
+        </label>
+      </div>
+      <div id="lugarWrap" class="hidden">
+        <div class="row">
+          <label><span><span id="lugarLab">Barrio</span> (nombre o LUG-NN)</span> <input id="lugar_nombre" autocomplete="off"></label>
+          <label id="loteWrap"><span id="loteLab">Lote / UF</span> <input id="lote" autocomplete="off"></label>
+        </div>
+        <p class="hint">Requisitos para entrar: completarlos la primera vez o si cambiaron. Vacío = no se sabe / sigue igual.</p>
+        <div class="row">
+          <label>¿Piden chaleco?
+            <select id="b_chaleco"><option value="">—</option><option value="si">sí</option><option value="no">no</option></select>
+          </label>
+          <label>¿Antecedentes penales?
+            <select id="b_antecedentes"><option value="">—</option><option value="si">sí</option><option value="no">no</option></select>
+          </label>
+        </div>
+        <div class="row">
+          <label>¿Piden ART?
+            <select id="b_art"><option value="">—</option><option value="si">sí</option><option value="no">no</option></select>
+          </label>
+          <label>¿Cláusula de no repetición?
+            <select id="b_no_rep"><option value="">—</option><option value="si">sí</option><option value="no">no</option></select>
+          </label>
+        </div>
+        <label id="bCuitWrap" class="hidden">CUIT para la no repetición (si son varios, separar con ;)
+          <input id="b_cuit_no_rep" inputmode="numeric" placeholder="30-12345678-9; 30-87654321-0"></label>
+        <label>Póliza: monto mínimo $ <input type="text" id="b_poliza_min" data-money inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <label>Dirección <input id="direccion" placeholder="Calle 1234"></label>
+      <label>Entre calles <input id="entre_calles"></label>
+      <label>CUIT (solo si pide factura) <input id="cuit" inputmode="numeric"></label>
+      <label>Contacto (admin, encargado…) <input id="contacto"></label>
+      <label>Ubicación
+        <span style="display:flex;gap:8px">
+          <input id="coordenadas" placeholder="lat, long o link de Maps">
+          <button type="button" id="geo" style="white-space:nowrap">📍 Acá</button>
+        </span>
+      </label>
+      <label>Notas para volver <textarea id="notas_cliente" placeholder="Cámara en el patio, perro, horarios…"></textarea></label>
+      <p class="hint">No cargar DNI.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Notas y vista previa</summary>
+    <div class="body">
+      <label>Notas del trabajo <textarea id="notas"></textarea></label>
+      <pre id="preview-trabajo"></pre>
+      <p class="hint">“Compartir” manda el texto con las fotos y comprobantes (en el celular). “WhatsApp” manda solo el texto.</p>
+      <button type="button" class="link" data-limpiar="trabajo">Limpiar trabajo</button>
+    </div>
+  </details>
+  </section>
+
+  <details>
+    <summary>Ajustes</summary>
+    <div class="body">
+      <label>WhatsApp destino (con 549, sin espacios) <input id="wa_num" inputmode="tel" placeholder="5491100000000"></label>
+      <p class="hint">Si lo dejás vacío, WhatsApp te deja elegir el chat.</p>
+      <label>Línea por defecto (se usa en cada trabajo nuevo) <input id="def_linea" inputmode="tel"></label>
+    </div>
+  </details>
+</main>
+
+<div class="bar">
+<div id="recibirPanel" class="recibir hidden">
+  <p class="hint">Pegá el mensaje que te mandaron (con la línea “Datos:”). Solo se llenan los campos que todavía no tocaste; si alguno choca, pregunta.</p>
+  <textarea class="imp_txt" placeholder="TRABAJO … Datos: DT1.…"></textarea>
+  <div class="row">
+    <button type="button" id="pegar">Pegar</button>
+    <button type="button" id="recibir" class="primary">Completar con estos datos</button>
+  </div>
+</div>
+<div class="botones">
+  <button type="button" id="abrirRecibir">Recibir</button>
+  <button type="button" id="copiar" class="primary">Copiar</button>
+  <button type="button" id="wa" class="wa">WhatsApp</button>
+  <button type="button" id="share">Compartir</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<datalist id="localidades">
+  <option>Banfield</option><option>Lomas de Zamora</option><option>Temperley</option><option>Turdera</option>
+  <option>Llavallol</option><option>Adrogué</option><option>Burzaco</option><option>José Mármol</option>
+  <option>Rafael Calzada</option><option>Claypole</option><option>Longchamps</option><option>Glew</option>
+  <option>Lanús</option><option>Remedios de Escalada</option><option>Gerli</option><option>Avellaneda</option>
+  <option>Quilmes</option><option>Bernal</option><option>Berazategui</option><option>Florencio Varela</option>
+  <option>Monte Grande</option><option>Luis Guillón</option><option>Canning</option><option>Ezeiza</option>
+  <option>San Vicente</option><option>Ingeniero Budge</option><option>Fiorito</option>
+</datalist>
+<datalist id="partidos">
+  <option>Lomas de Zamora</option><option>Almirante Brown</option><option>Lanús</option><option>Avellaneda</option>
+  <option>Quilmes</option><option>Berazategui</option><option>Florencio Varela</option><option>Esteban Echeverría</option>
+  <option>Ezeiza</option><option>Presidente Perón</option><option>San Vicente</option><option>CABA</option>
+</datalist>
+
+<datalist id="listaAgregados">
+  <option>silicona</option><option>tornillos</option><option>seguro laboral</option>
+  <option>urgencia</option><option>cuero de canilla</option>
+</datalist>
+
+<template id="tplAgregado">
+  <div class="item agregado">
+    <div class="item-head"><span>Adicional</span><button type="button" class="del" title="Quitar">✕</button></div>
+    <div class="row">
+      <label>Qué <input class="a_concepto" list="listaAgregados" placeholder="silicona, urgencia…" autocomplete="off"></label>
+      <label>Monto $ <input type="text" class="a_monto" data-money inputmode="numeric" autocomplete="off"></label>
+    </div>
+  </div>
+</template>
+
+<template id="tplPago">
+  <div class="item pago">
+    <div class="item-head"><span>Pago</span><button type="button" class="del" title="Quitar">✕</button></div>
+    <div class="row">
+      <label>Monto $ <input type="text" class="p_monto" data-money inputmode="numeric" autocomplete="off"></label>
+      <label>Medio
+        <select class="p_medio">
+          <option value="efectivo">efectivo</option>
+          <option value="transf_brubank">transf. Brubank</option>
+          <option value="mp_tarjeta">MP tarjeta (posnet)</option>
+          <option value="mp_link">MP link / QR</option>
+          <option value="transf_mp_santiago">transf. MP Santiago</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>Cobró
+        <select class="p_cobro"><option value="J">J</option><option value="S">S</option></select>
+      </label>
+      <label>Comisión $ (MP) <input type="text" class="p_comision" data-money inputmode="numeric" autocomplete="off" placeholder="0"></label>
+    </div>
+    <p class="hint p_aviso hidden" style="color:var(--warn)"></p>
+  </div>
+</template>
+
+<script>
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const KEYS = { trabajo: "destapaciones.trabajo.v2", ajustes: "destapaciones.ajustes.v2" };
+  const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isNaN(n) ? 0 : n; };
+  const miles = n => Math.round(n).toLocaleString("es-AR");
+  const money = n => (n < 0 ? "-$" : "$") + miles(Math.abs(n));
+  const pesos = v => { const d = String(v || "").replace(/\D/g, ""); return d ? parseInt(d, 10) : 0; };
+  const val = id => ($("#" + id).value || "").trim();
+  const radio = name => { const el = $(`input[name="${name}"]:checked`); return el ? el.value : ""; };
+  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+  // precios vigentes (ver trabajos/CLAUDE.md). Para cambiarlos para todos, cambiar acá.
+  const PRECIOS = { precio_base: "160.000", metros_base: "8", precio_metro_extra: "8.000" };
+  let precioManual = false;
+  let metrosManual = false;
+  // adicionales sugeridos (el monto se puede cambiar)
+  const AGREGADOS = { "silicona": 5000, "tornillos": 10000, "seguro laboral": 4500 };
+  let touched = new Set(); // campos del trabajo que alguien escribió/eligió (id, o "@name" para chips)
+  const files = { comprobante: [], fotos: [] };
+
+  // ---------- cobros: quién cobra cada medio y comisión de MP Santiago ----------
+  // J cobra con MP (posnet, link, QR) y transferencias a Brubank; S, transferencias a MP Santiago (le retienen 4%).
+  const COBRA_MEDIO = { transf_mp_santiago: "S", mp_tarjeta: "J", mp_link: "J", transf_brubank: "J" }; // efectivo: cualquiera
+  const COMISION_MEDIO = { transf_mp_santiago: 0.04 };
+  function avisoPago(medio, cobro) {
+    const esperado = COBRA_MEDIO[medio];
+    if (!esperado || esperado === cobro) return "";
+    return cobro === "S" ? "⚠ Santiago no cobra por posnet, link/QR ni transferencia a Brubank: ¿lo cobró J?"
+      : "⚠ La transferencia a MP Santiago la cobra S: ¿está bien J?";
+  }
+  function comisionAuto(n) { // 4% en MP Santiago, salvo que la comisión se haya escrito a mano
+    const pct = COMISION_MEDIO[$(".p_medio", n).value];
+    if (!pct || n.dataset.comManual === "1") return;
+    const c = Math.round(pesos($(".p_monto", n).value) * pct);
+    $(".p_comision", n).value = c ? miles(c) : "";
+  }
+  function prepararPago(n) {
+    // pago guardado o recibido: si la comisión es la automática (vacía o el 4%), sigue recalculándose; si no, es a mano
+    const pct = COMISION_MEDIO[$(".p_medio", n).value];
+    if (pct) {
+      const com = pesos($(".p_comision", n).value);
+      n.dataset.comAuto = "1";
+      n.dataset.comManual = !com || com === Math.round(pesos($(".p_monto", n).value) * pct) ? "" : "1";
+    }
+    $(".p_medio", n).addEventListener("change", () => {
+      const medio = $(".p_medio", n).value;
+      if (COBRA_MEDIO[medio]) $(".p_cobro", n).value = COBRA_MEDIO[medio];
+      if (COMISION_MEDIO[medio]) { n.dataset.comManual = ""; comisionAuto(n); }
+      else if (n.dataset.comAuto === "1" && n.dataset.comManual !== "1") $(".p_comision", n).value = ""; // era el 4% de otro medio
+      n.dataset.comAuto = COMISION_MEDIO[medio] ? "1" : "";
+    });
+    $(".p_monto", n).addEventListener("input", () => { if (n.dataset.comAuto === "1") comisionAuto(n); });
+    $(".p_comision", n).addEventListener("input", () => { n.dataset.comManual = "1"; });
+  }
+
+  // ---------- filas dinámicas ----------
+  function addRow(tplId, container, data) {
+    const node = $(tplId).content.firstElementChild.cloneNode(true);
+    $(container).appendChild(node);
+    if (data) Object.entries(data).forEach(([k, v]) => { const el = $("." + k, node); if (el) el.value = v; });
+    $(".del", node).onclick = () => { node.remove(); update(); };
+    if (node.classList.contains("pago")) prepararPago(node);
+    if (node.classList.contains("agregado")) {
+      const c = $(".a_concepto", node), m = $(".a_monto", node);
+      c.addEventListener("change", () => {
+        const sug = AGREGADOS[c.value.trim().toLowerCase()];
+        if (sug && !m.value) m.value = miles(sug);
+        if (/seguro/i.test(c.value)) { $("#seguro_laboral").value = "si"; touched.add("seguro_laboral"); }
+        update();
+      });
+    }
+    update();
+    return node;
+  }
+  $("#addPago").onclick = () => addRow("#tplPago", "#pagos");
+  $("#addAgregado").onclick = () => { const n = addRow("#tplAgregado", "#agregados"); $(".a_concepto", n).focus(); };
+
+  // ---------- cálculos ----------
+  function calcPrecio() {
+    const base = pesos(val("precio_base"));
+    if (!base) return null;
+    const extra = Math.max(0, num(val("metros")) - num(val("metros_base")));
+    return base + extra * pesos(val("precio_metro_extra")) + totalAgregados() - pesos(val("promo"));
+  }
+  function metrosExtra() { return Math.max(0, num(val("metros")) - num(val("metros_base"))); }
+  const agregados = () => $$(".agregado").map(n => ({ a_concepto: $(".a_concepto", n).value.trim(), a_monto: $(".a_monto", n).value }))
+    .filter(a => a.a_concepto || pesos(a.a_monto));
+  const totalAgregados = () => agregados().reduce((s, a) => s + pesos(a.a_monto), 0);
+
+  // cintas: cantidad por diámetro y largo
+  const LARGOS = [["5", 5], ["45", 4.5]];
+  function cintasUsadas() {
+    const out = [];
+    ["22", "16"].forEach(d => {
+      if (!$("#cinta" + d).checked) return;
+      LARGOS.forEach(([k, m]) => { const q = parseInt(val(`c${d}_${k}`), 10) || 0; if (q > 0) out.push({ d, m, q }); });
+    });
+    return out;
+  }
+  const metrosCintas = () => cintasUsadas().reduce((s, c) => s + c.m * c.q, 0);
+
+  // metros desde las cintas (salvo que se escriban a mano) y precio (salvo que se escriba a mano)
+  const esSaldo = () => val("estado") === "saldo";
+  // vuelto: lo cobrado de más sobre el precio (no en cobro de saldo). "dejo" = el cliente lo dejó → precio final = cobrado
+  const vueltoMonto = () => {
+    const precio = pesos(val("precio")), cobrado = pagos().reduce((a, p) => a + p.monto, 0);
+    return !esSaldo() && precio && cobrado > precio ? cobrado - precio : 0;
+  };
+  const precioFinal = () => pesos(val("precio")) + (val("vuelto") === "dejo" ? vueltoMonto() : 0);
+  // quién factura (monotributo): J, S u "otro: nombre"
+  const facturaDe = () => val("comprobante") !== "factura" ? "" :
+    val("factura_de") === "otro" ? "otro" + (val("factura_otro") ? ": " + val("factura_otro") : "") : val("factura_de");
+  function recalcular() {
+    if (!metrosManual) { const m = metrosCintas(); $("#metros").value = m ? String(m) : ""; }
+    if (esSaldo()) return; // en un cobro de saldo el monto se escribe a mano
+    const p = calcPrecio();
+    if (p !== null && !precioManual) $("#precio").value = miles(p);
+  }
+  $("#precio").addEventListener("input", () => { precioManual = $("#precio").value !== ""; });
+  $("#metros").addEventListener("input", () => { metrosManual = $("#metros").value !== ""; });
+
+  function duracion() {
+    const a = val("hora_llegada"), b = val("hora_fin");
+    if (!a || !b) return null;
+    const [ah, am] = a.split(":").map(Number), [bh, bm] = b.split(":").map(Number);
+    let min = (bh * 60 + bm) - (ah * 60 + am);
+    if (min < 0) min += 24 * 60;
+    return Math.round(min / 30) / 2; // redondeo a media hora
+  }
+
+  function salieron() {
+    const s = $$('input[name="salieron"]:checked').map(e => e.value).filter(v => v !== "otro");
+    if ($("#salOtro").checked && val("salieron_otro"))
+      s.push(...val("salieron_otro").split(",").map(x => x.trim()).filter(Boolean));
+    return s.join("+");
+  }
+
+  function problema() {
+    const p = radio("problema");
+    if (p !== "otro") return p;
+    return val("problema_otro") ? "otro: " + val("problema_otro") : "otro";
+  }
+
+  function cintas() {
+    return cintasUsadas().map(c => `${c.d}mm ${c.m}m x${c.q}`).join("; ");
+  }
+
+  function pagos() {
+    return $$(".pago").map(n => ({
+      monto: pesos($(".p_monto", n).value), medio: $(".p_medio", n).value,
+      cobro: $(".p_cobro", n).value, comision: pesos($(".p_comision", n).value)
+    })).filter(p => p.monto > 0);
+  }
+
+  function adjuntos(keys) {
+    const parts = [];
+    const name = { comprobante: "comprobante(s)", fotos: null };
+    keys.forEach(k => {
+      const fs = files[k];
+      if (!fs.length) return;
+      if (k === "fotos") {
+        const f = fs.filter(x => x.type.startsWith("image/")).length, v = fs.length - f;
+        if (f) parts.push(f + " foto(s)");
+        if (v) parts.push(v + " video(s)");
+      } else parts.push(fs.length + " " + name[k]);
+    });
+    return parts.join(", ");
+  }
+
+  // ---------- mensajes ----------
+  const lineaPago = p => `- ${money(p.monto)} ${p.medio}, cobró ${p.cobro}` + (p.comision ? `, comisión ${money(p.comision)}` : "") +
+    (avisoPago(p.medio, p.cobro) ? " ⚠ (combinación poco común: revisar)" : "");
+  function textoTrabajo() {
+    const L = [];
+    const add = (label, v) => { if (v !== "" && v != null) L.push(`${label}: ${v}`); };
+    const precio = pesos(val("precio"));
+    const ps = pagos();
+    const pend = precio - ps.reduce((a, p) => a + p.monto, 0);
+    const dur = duracion();
+    const comp = val("comprobante");
+    const compTxt = `Comprobante: ${comp}` + (!["no", "captura"].includes(comp) && val("comprobante_nro") ? ` N° ${val("comprobante_nro")}` : "") +
+      (facturaDe() ? ` (factura de ${facturaDe()})` : "");
+
+    if (esSaldo()) { // cobro de lo que quedó debiendo un trabajo anterior
+      L.push(`COBRO DE SALDO ${val("fecha")}` + (val("saldo_de") ? ` — ${val("saldo_de")}` : ""));
+      add("Cliente", [val("nombre"), val("telefono"), val("direccion"), val("localidad")].filter(Boolean).join(", "));
+      add("Debía", precio ? money(precio) : "");
+      if (ps.length) {
+        L.push("Cobros:");
+        ps.forEach(p => L.push(lineaPago(p)));
+      }
+      if (precio && pend > 0) {
+        L.push(`Sigue debiendo: ${money(pend)}` + (val("pend_como") ? ` — ${val("pend_como")}` : ""));
+        add("Para cuándo", val("pend_fecha"));
+      } else if (precio && pend < 0) L.push(`⚠ Cobrado de más: ${money(-pend)}`);
+      if (comp !== "no") L.push(compTxt);
+      add("Notas", val("notas"));
+      const adjS = adjuntos(["comprobante"]);
+      if (adjS) L.push("", "Adjuntos: " + adjS);
+      return L.join("\n");
+    }
+
+    L.push(`TRABAJO ${val("fecha")} (${val("estado")})`);
+    add("Garantía de", val("estado") === "garantia" ? val("garantia_de") : "");
+    add("Salieron", salieron());
+    const fl = val("fecha_llamado");
+    if (val("hora_llamado") || (fl && fl !== val("fecha")))
+      L.push(`Llamado: ${fl && fl !== val("fecha") ? fl + " " : ""}${val("hora_llamado") || ""}`.trim());
+    if (val("hora_llegada") || val("hora_fin"))
+      L.push(`Llegada: ${val("hora_llegada") || "-"} | Fin: ${val("hora_fin") || "-"}` + (dur !== null ? ` | Duración: ${dur} h` : ""));
+    add("Lugar", [val("localidad"), val("partido")].filter(Boolean).join(", "));
+    add("Problema", problema());
+    add("Qué se hizo", val("descripcion"));
+    add("Complejidad", radio("complejidad"));
+    add("Metros", val("metros"));
+    if (val("precio_base"))
+      L.push(`Base: ${money(pesos(val("precio_base")))} hasta ${val("metros_base") || 0} m` +
+        (metrosExtra() ? ` + ${metrosExtra()} m extra x ${money(pesos(val("precio_metro_extra")))}` : ""));
+    const ags = agregados();
+    if (ags.length) L.push("Adicionales: " + ags.map(a => `${a.a_concepto || "otro"} ${money(pesos(a.a_monto))}`).join("; "));
+    add("Promo", pesos(val("promo")) ? "-" + money(pesos(val("promo"))) : "");
+    const vu = vueltoMonto();
+    add("Precio", !precio ? "" : vu && val("vuelto") === "dejo"
+      ? `${money(precioFinal())} (lista ${money(precio)} + ${money(vu)} de vuelto que dejó el cliente)` : money(precio));
+    if (ps.length) {
+      L.push("Cobros:");
+      ps.forEach(p => L.push(lineaPago(p)));
+    }
+    if (precio && pend > 0) {
+      L.push(`Falta cobrar: ${money(pend)}` + (val("pend_como") ? ` — ${val("pend_como")}` : ""));
+      add("Para cuándo", val("pend_fecha"));
+    } else if (vu) L.push(`Vuelto: ${money(vu)} — ` + ({ dado: "se le dio", dejo: "lo dejó el cliente" }[val("vuelto")] || "⚠ falta decir si se le dio o lo dejó"));
+    L.push(compTxt);
+    add("Canal", [radio("canal"), val("canal_detalle")].filter(Boolean).join(" — "));
+    add("Línea", val("linea"));
+    add("Cintas", cintas());
+    L.push(`Seguro laboral: ${val("seguro_laboral")}` + (val("garantia_dias") ? ` | Garantía: ${val("garantia_dias")} días` : ""));
+    add("Notas", val("notas"));
+
+    const existente = radio("cli_alta") === "existente";
+    L.push("", `CLIENTE (${existente ? "existente" : "nuevo"})`);
+    add("ID", existente ? val("cliente_id") : "");
+    add("Nombre", val("nombre"));
+    add("Teléfono", [val("telefono"), val("telefono_2")].filter(Boolean).join(" / "));
+    add("Tipo", val("tipo"));
+    add("Dirección", val("direccion") + (val("entre_calles") ? ` (entre ${val("entre_calles")})` : ""));
+    if (val("tipo") !== "casa") {
+      add("Lugar", val("lugar_nombre") + (val("lote") && ["barrio_cerrado", "edificio"].includes(val("tipo")) ? ` — lote/UF ${val("lote")}` : ""));
+      const sn = id => ({ si: "sí", no: "no" }[val(id)] || "");
+      const req = [["chaleco", "b_chaleco"], ["antecedentes", "b_antecedentes"], ["ART", "b_art"], ["no repetición", "b_no_rep"]]
+        .filter(([, id]) => val(id)).map(([n, id]) => `${n} ${sn(id)}` + (id === "b_no_rep" && val(id) === "si" && val("b_cuit_no_rep") ? ` (CUIT ${val("b_cuit_no_rep")})` : ""));
+      if (pesos(val("b_poliza_min"))) req.push(`póliza mín. ${money(pesos(val("b_poliza_min")))}`);
+      add("Requisitos", req.join(" | "));
+    }
+    add("Ubicación", val("coordenadas"));
+    add("CUIT", val("cuit"));
+    add("Contacto", val("contacto"));
+    add("Notas cliente", val("notas_cliente"));
+
+    const adj = adjuntos(["comprobante", "fotos"]);
+    if (adj) L.push("", "Adjuntos: " + adj);
+    return L.join("\n");
+  }
+
+  // ---------- actualización + guardado ----------
+  let cargando = true;
+  function update() {
+    if (!cargando) recalcular();
+    const precio = pesos(val("precio"));
+    const pend = precio - pagos().reduce((a, p) => a + p.monto, 0);
+    $("#pendiente").textContent = money(Math.max(pend, 0));
+    $("#pendienteBox").className = "total " + (precio && pend > 0 ? "pend" : precio ? "ok" : "");
+    $("#pendWrap").classList.toggle("hidden", !(precio && pend > 0));
+    $$(".pago").forEach(n => { const a = avisoPago($(".p_medio", n).value, $(".p_cobro", n).value), el = $(".p_aviso", n);
+      el.textContent = a; el.classList.toggle("hidden", !a); });
+    const vu = vueltoMonto();
+    $("#vueltoWrap").classList.toggle("hidden", !vu);
+    $("#vueltoTxt").textContent = money(vu);
+    $("#vueltoHint").textContent = !vu ? "" : val("vuelto") === "dejo"
+      ? `El precio final queda en ${money(precioFinal())} (lo cobrado).`
+      : val("vuelto") === "dado" ? `Se guarda el cobro sin el vuelto: ${money(pesos(val("precio")))}.` : "Elegí si se le dio el vuelto o si lo dejó.";
+    $("#garantiaDeWrap").classList.toggle("hidden", val("estado") !== "garantia");
+    const s = esSaldo();
+    $("#saldoWrap").classList.toggle("hidden", !s);
+    $("#calcWrap").classList.toggle("hidden", s);
+    $("#promoWrap").classList.toggle("hidden", s);
+    $("#precioLab").textContent = s ? "Saldo que debía $" : "Precio final $";
+    $("#precioHint").classList.toggle("hidden", s);
+    $("#pendienteBox").firstElementChild.textContent = s ? "Sigue debiendo" : "Falta cobrar";
+    $("#facturaWrap").classList.toggle("hidden", val("comprobante") !== "factura");
+    $("#facturaOtroWrap").classList.toggle("hidden", val("factura_de") !== "otro");
+    $("#cliIdWrap").classList.toggle("hidden", radio("cli_alta") !== "existente");
+    const tipoCli = val("tipo");
+    $("#lugarWrap").classList.toggle("hidden", tipoCli === "casa");
+    $("#lugarLab").textContent = { barrio_cerrado: "Barrio", edificio: "Edificio", comercio: "Comercio", industria: "Empresa / planta" }[tipoCli] || "Lugar";
+    $("#loteWrap").classList.toggle("hidden", !["barrio_cerrado", "edificio"].includes(tipoCli));
+    $("#loteLab").textContent = tipoCli === "edificio" ? "Piso / depto (UF)" : "Lote / UF";
+    $("#bCuitWrap").classList.toggle("hidden", val("b_no_rep") !== "si");
+    $("#salOtroWrap").classList.toggle("hidden", !$("#salOtro").checked);
+    $("#probOtroWrap").classList.toggle("hidden", radio("problema") !== "otro");
+    const sinComp = val("comprobante") === "no";
+    $("#compNroWrap").classList.toggle("hidden", sinComp || val("comprobante") === "captura");
+    $("#compFilesWrap").classList.toggle("hidden", sinComp);
+    if (sinComp && files.comprobante.length) { files.comprobante = []; pintarArchivos("comprobante"); }
+    ["22", "16"].forEach(m => $(`#cinta${m}Wrap`).classList.toggle("hidden", !$("#cinta" + m).checked));
+    const d = duracion();
+    $("#duracionTxt").textContent = d === null ? "—" : d + " h";
+    $("#preview-trabajo").textContent = textoTrabajo();
+    save();
+  }
+
+  function snapshot(section) {
+    const data = { fields: {}, checks: {}, rows: [] };
+    $$("input[id], select[id], textarea[id]", section).forEach(el => { if (el.type !== "file") data.fields[el.id] = el.value; });
+    $$("input[type=radio], input[type=checkbox]", section).forEach(el => { data.checks[el.name + "=" + el.value] = el.checked; });
+    return data;
+  }
+  function restore(section, data) {
+    if (!data) return;
+    Object.entries(data.fields || {}).forEach(([id, v]) => { const el = $("#" + id, section); if (el) el.value = v; });
+    Object.entries(data.checks || {}).forEach(([k, on]) => {
+      const i = k.indexOf("="), el = $(`input[name="${k.slice(0, i)}"][value="${CSS.escape(k.slice(i + 1))}"]`, section);
+      if (el) el.checked = on;
+    });
+  }
+
+  function save() {
+    try {
+      const t = snapshot($("#tab-trabajo"));
+      t.pagos = $$(".pago").map(n => Object.fromEntries(["p_monto", "p_medio", "p_cobro", "p_comision"].map(c => [c, $("." + c, n).value])));
+      t.precioManual = precioManual;
+      t.metrosManual = metrosManual;
+      t.agregados = $$(".agregado").map(n => ({ a_concepto: $(".a_concepto", n).value, a_monto: $(".a_monto", n).value }));
+      t.touched = [...touched];
+      localStorage.setItem(KEYS.trabajo, JSON.stringify(t));
+      const aj = (() => { try { return JSON.parse(localStorage.getItem(KEYS.ajustes)) || {}; } catch (e) { return {}; } })();
+      localStorage.setItem(KEYS.ajustes, JSON.stringify(Object.assign(aj, { wa_num: val("wa_num"), def_linea: val("def_linea") })));
+    } catch (e) {}
+  }
+
+  function load() {
+    const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+    const t = get(KEYS.trabajo), a = get(KEYS.ajustes);
+    restore($("#tab-trabajo"), t);
+    const aj = Object.assign({}, a || {});
+    if (aj.def_linea == null) aj.def_linea = "1144305694";
+    ["wa_num", "def_linea"].forEach(k => $("#" + k).value = aj[k] || "");
+    if (!t || !t.fields || t.fields.linea == null) $("#linea").value = aj.def_linea;
+    // precios predeterminados: se pueden cambiar en cada trabajo
+    const tocado = id => t && t.touched && t.touched.includes(id);
+    Object.entries(PRECIOS).forEach(([id, v]) => { if (!val(id) && !tocado(id)) $("#" + id).value = v; });
+    (t && t.pagos || []).forEach(p => addRow("#tplPago", "#pagos", p));
+    (t && t.agregados || []).forEach(a => addRow("#tplAgregado", "#agregados", a));
+    precioManual = !!(t && t.precioManual);
+    // trabajos guardados antes: si ya tenían metros escritos, respetarlos
+    metrosManual = t && t.metrosManual != null ? !!t.metrosManual : !!val("metros");
+    if (t && t.touched) touched = new Set(t.touched);
+    else if (t) { // trabajos guardados antes de existir "touched": tomar lo que tenga datos
+      const porDefecto = ["fecha", "fecha_llamado", "linea", "precio_base", "metros_base", "precio_metro_extra", "precio", "c22_5", "c22_45", "c16_5", "c16_45"];
+      $$("#tab-trabajo input[id], #tab-trabajo textarea[id]").forEach(el => {
+        if (el.type !== "file" && el.type !== "checkbox" && el.type !== "radio" && el.value.trim() && !porDefecto.includes(el.id)) touched.add(el.id);
+      });
+      ["problema", "complejidad", "canal", "cinta"].forEach(n => { if ($$(`input[name="${n}"]:checked`).length) touched.add("@" + n); });
+    }
+    if ((!val("precio") || !precioManual) && calcPrecio() !== null) $("#precio").value = miles(calcPrecio());
+    if (!val("fecha")) $("#fecha").value = today();
+    if (!$$(".pago").length) addRow("#tplPago", "#pagos");
+    $$("input[data-money]").forEach(el => { const n = pesos(el.value); el.value = n ? miles(n) : ""; });
+    cargando = false;
+  }
+
+  // separador de miles mientras se escribe
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (!el.matches || !el.matches("input[data-money]")) return;
+    const pos = el.selectionStart || 0;
+    const digitsBefore = el.value.slice(0, pos).replace(/\D/g, "").length;
+    const d = el.value.replace(/\D/g, "");
+    el.value = d ? miles(parseInt(d, 10)) : "";
+    let i = 0, seen = 0;
+    while (i < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[i])) seen++; i++; }
+    try { el.setSelectionRange(i, i); } catch (_) {}
+  }, true);
+  function marcar(e) {
+    const el = e.target;
+    if (!el.closest || !el.closest("#tab-trabajo") || el.classList.contains("imp_txt")) return;
+    if (el.type === "radio" || el.type === "checkbox") touched.add("@" + el.name);
+    else if (el.id) touched.add(el.id);
+  }
+  document.addEventListener("input", marcar, true);
+  document.addEventListener("change", marcar, true);
+  document.addEventListener("input", update);
+  document.addEventListener("change", update);
+
+  // botones "Ahora"
+  const horaActual = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  const setCampo = (id, v) => { const el = $("#" + id); el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
+  $$("[data-now]").forEach(b => b.onclick = e => {
+    e.preventDefault();
+    setCampo(b.dataset.now, horaActual());
+    if (b.dataset.now === "hora_llamado") setCampo("fecha_llamado", today());
+    else if (!val("fecha")) setCampo("fecha", today());
+  });
+
+  // ---------- archivos ----------
+  // quedan guardados en el celular (IndexedDB: localStorage no aguanta fotos) hasta "Borrar el trabajo"
+  const ARCH = { db: "destapaciones.archivos", store: "archivos", key: "trabajo" };
+  let dbP = null;
+  const abrirDB = () => dbP || (dbP = new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error("sin IndexedDB"));
+    const r = indexedDB.open(ARCH.db, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(ARCH.store);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  async function tx(modo, fn) {
+    const db = await abrirDB();
+    return new Promise((res, rej) => {
+      const t = db.transaction(ARCH.store, modo), st = t.objectStore(ARCH.store);
+      const r = fn(st);
+      t.oncomplete = () => res(r && r.result);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  }
+  let cargandoArch = true; // no guardar mientras se restauran
+  function guardarArchivos() {
+    if (cargandoArch) return;
+    const plano = fs => fs.map(f => ({ name: f.name, type: f.type, lastModified: f.lastModified, blob: f }));
+    tx("readwrite", st => st.put({ comprobante: plano(files.comprobante), fotos: plano(files.fotos) }, ARCH.key))
+      .catch(() => toast("No se pudieron guardar las fotos en el celular"));
+  }
+  const borrarArchivos = () => tx("readwrite", st => st.delete(ARCH.key)).catch(() => {});
+  async function cargarArchivos() {
+    try {
+      const d = await tx("readonly", st => st.get(ARCH.key));
+      if (d) Object.keys(files).forEach(k => {
+        files[k] = (d[k] || []).map(x => new File([x.blob], x.name, { type: x.type, lastModified: x.lastModified }));
+        pintarArchivos(k);
+      });
+    } catch (e) {}
+    cargandoArch = false;
+    update();
+    // pedir que el navegador no borre lo guardado si falta espacio
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
+
+  // cada vez que se eligen archivos se suman a los anteriores; ✕ quita uno
+  function pintarArchivos(k) {
+    guardarArchivos();
+    const box = $(`[data-thumbs="${k}"]`);
+    $$("img, video", box).forEach(el => URL.revokeObjectURL(el.src.split("#")[0]));
+    box.innerHTML = "";
+    files[k].forEach((f, i) => {
+      let el;
+      if (f.type.startsWith("image/")) { el = document.createElement("img"); el.src = URL.createObjectURL(f); }
+      else if (f.type.startsWith("video/")) { el = document.createElement("video"); el.muted = true; el.preload = "metadata"; el.src = URL.createObjectURL(f) + "#t=0.1"; }
+      else { el = document.createElement("div"); el.className = "doc"; el.textContent = f.name; }
+      const wrap = document.createElement("span"); wrap.className = "thumb";
+      const x = document.createElement("button"); x.type = "button"; x.className = "quitar"; x.textContent = "✕"; x.title = "Quitar";
+      x.onclick = () => { files[k].splice(i, 1); pintarArchivos(k); update(); };
+      wrap.append(el, x); box.appendChild(wrap);
+    });
+  }
+  $$("input[data-files]").forEach(inp => inp.addEventListener("change", () => {
+    const k = inp.dataset.files;
+    const ya = new Set(files[k].map(f => f.name + "|" + f.size));
+    filtrarArchivos(Array.from(inp.files || [])).forEach(f => { if (!ya.has(f.name + "|" + f.size)) files[k].push(f); });
+    inp.value = ""; // permite volver a elegir y sumar más
+    pintarArchivos(k);
+    update();
+  }));
+
+  // ---------- ubicación ----------
+  $("#geo").onclick = () => {
+    if (!navigator.geolocation) return toast("Este navegador no da ubicación");
+    navigator.geolocation.getCurrentPosition(
+      p => setCampo("coordenadas", p.coords.latitude.toFixed(6) + ", " + p.coords.longitude.toFixed(6)),
+      () => toast("No se pudo obtener la ubicación"), { enableHighAccuracy: true, timeout: 10000 });
+  };
+
+  // ---------- acciones ----------
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2400); }
+  const texto = () => mensajeCompletar();
+
+  // ---------- archivos permitidos y renombrado ----------
+  // solo fotos, videos, PDF y archivos de oficina; al mandarlos salen con nombre de fecha + lugar
+  const TIPO_OK = /^(image|video)\/|^application\/(pdf|msword|vnd\.openxmlformats-officedocument\.|vnd\.ms-|vnd\.oasis\.opendocument\.)|^text\/(plain|csv)$/;
+  const EXT_OK = /\.(jpe?g|png|webp|gif|heic|heif|mp4|mov|3gp|webm|mkv|pdf|docx?|xlsx?|pptx?|odt|ods|odp|txt|csv)$/i;
+  const permitido = f => TIPO_OK.test(f.type || "") || EXT_OK.test(f.name || "");
+  function filtrarArchivos(lista) {
+    const ok = lista.filter(permitido), no = lista.length - ok.length;
+    if (no) toast(`${no} archivo(s) no permitidos: solo fotos, videos, PDF u Office`);
+    return ok;
+  }
+  const slug = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  function extension(f) {
+    const m = (f.name || "").match(/\.([A-Za-z0-9]{1,5})$/);
+    if (m) return m[1].toLowerCase();
+    const t = (f.type || "").split("/")[1] || "bin";
+    return { jpeg: "jpg", quicktime: "mov", "x-matroska": "mkv" }[t] || t.replace(/[^a-z0-9]/g, "").slice(0, 5);
+  }
+  const clase = f => (f.type || "").startsWith("video/") || /\.(mp4|mov|3gp|webm|mkv)$/i.test(f.name) ? "video"
+    : (f.type || "").startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name) ? "foto" : "archivo";
+  // grupos: [[etiqueta o null, [archivos]], …]; etiqueta null = foto/video/archivo según el tipo
+  function renombrar(base, grupos) {
+    const n = {}, out = [];
+    grupos.forEach(([etq, fs]) => fs.forEach(f => {
+      const t = etq || clase(f);
+      n[t] = (n[t] || 0) + 1;
+      out.push(new File([f], `${base}_${t}-${String(n[t]).padStart(2, "0")}.${extension(f)}`,
+        { type: f.type, lastModified: f.lastModified }));
+    }));
+    return out;
+  }
+  async function compartirArchivos(fs) {
+    if (!fs.length) return toast("No hay archivos cargados");
+    if (!navigator.canShare || !navigator.canShare({ files: fs })) return toast("Este navegador no comparte archivos");
+    try { await navigator.share({ files: fs }); }
+    catch (e) { if (e.name !== "AbortError") toast("No se pudo compartir"); }
+  }
+  const baseNombre = () => [val("fecha") || today(),
+    slug(val("direccion")) || slug(val("nombre")) || slug(val("localidad")) || "trabajo"].join("_");
+  const archivos = () => renombrar(baseNombre(), [["comprobante", files.comprobante], [null, files.fotos]]);
+  $("#soloArchivos").onclick = () => compartirArchivos(archivos());
+
+  function check() {
+    const faltan = [];
+    if (val("comprobante") === "factura" && !val("factura_de")) faltan.push("a nombre de quién es la factura");
+    if (esSaldo()) {
+      if (!val("saldo_de") && !val("telefono") && !val("direccion")) faltan.push("de qué trabajo es (ID, o teléfono/dirección en Cliente)");
+      if (!pagos().length) faltan.push("el pago");
+      if (!["no", "captura"].includes(val("comprobante")) && !val("comprobante_nro")) faltan.push("número de comprobante");
+      if (faltan.length) return confirm("Falta: " + faltan.join(", ") + ". ¿Mandar igual?");
+      return true;
+    }
+    if (!radio("canal")) faltan.push("canal");
+    if (!radio("problema")) faltan.push("problema");
+    else if (radio("problema") === "otro" && !val("problema_otro")) faltan.push("cuál es el problema/servicio");
+    if (!salieron()) faltan.push("quién salió");
+    if (val("estado") === "hecho" && !pesos(val("precio"))) faltan.push("precio");
+    if (vueltoMonto() && !val("vuelto")) faltan.push("qué pasó con el vuelto (se le dio o lo dejó)");
+    if (!["no", "captura"].includes(val("comprobante")) && !val("comprobante_nro")) faltan.push("número de comprobante");
+    if (faltan.length) return confirm("Falta: " + faltan.join(", ") + ". ¿Mandar igual?");
+    return true;
+  }
+
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand("copy"); ta.remove();
+    }
+  }
+
+  $("#copiar").onclick = async () => { if (!check()) return; await copy(texto()); toast("Copiado"); };
+
+  $("#wa").onclick = () => {
+    if (!check()) return;
+    const n = val("wa_num").replace(/\D/g, "");
+    window.open(`https://wa.me/${n}?text=${encodeURIComponent(texto())}`, "_blank");
+  };
+
+  $("#share").onclick = async () => {
+    if (!check()) return;
+    const text = texto(), fs = archivos();
+    const data = { text };
+    if (fs.length && navigator.canShare && navigator.canShare({ files: fs })) data.files = fs;
+    else if (fs.length) toast("Este navegador no comparte archivos: mandalos aparte");
+    if (!navigator.share) { await copy(text); return toast("Este navegador no comparte: texto copiado"); }
+    try {
+      if (data.files) await copy(text); // algunas apps descartan el texto si van archivos
+      await navigator.share(data);
+      if (data.files) toast("Si el texto no aparece, pegalo: ya está copiado");
+    } catch (e) { if (e.name !== "AbortError") toast("No se pudo compartir"); }
+  };
+
+  $$("[data-limpiar]").forEach(b => b.onclick = async () => {
+    const which = b.dataset.limpiar;
+    if (!confirm("¿Borrar el trabajo?")) return;
+    try { localStorage.removeItem(KEYS[which]); } catch (e) {}
+    if (which === "trabajo") await borrarArchivos();
+    location.reload();
+  });
+
+  // ---------- pasar a otro / completar ----------
+  const PEND = "destapaciones.recibir";
+  const NOMBRES = { salieron: "Salieron", problema: "Problema", complejidad: "Complejidad", canal: "Canal",
+                    cli_alta: "Cliente nuevo / existente", cinta: "Cintas" };
+  // base64 estándar (sin "_" ni "-": WhatsApp usa "_" para cursiva)
+  const b64e = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(""));
+  const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+  const datosPago = n => Object.fromEntries(["p_monto", "p_medio", "p_cobro", "p_comision"].map(c => [c, $("." + c, n).value]));
+  const pagosLlenos = () => $$(".pago").map(datosPago).filter(p => pesos(p.p_monto) > 0);
+
+  function exportar() {
+    const sec = $("#tab-trabajo"), f = {}, c = {};
+    touched.forEach(k => {
+      if (k[0] === "@") c[k.slice(1)] = $$(`input[name="${k.slice(1)}"]:checked`, sec).map(e => e.value);
+      else { const el = $("#" + k, sec); if (el && el.value.trim() !== "") f[k] = el.value; }
+    });
+    const d = { f, c, p: pagosLlenos(), a: agregados() };
+    if (precioManual && f.precio) d.pm = 1;
+    if (metrosManual && f.metros) d.mm = 1;
+    d.r = filaCSV(); // fila completa (con valores por defecto) para herramientas/cargar.py
+    return "DT1." + b64e(JSON.stringify(d));
+  }
+  // lo que lee herramientas/cargar.py (Recibir lo ignora)
+  function filaCSV() {
+    const t = {};
+    ["fecha", "fecha_llamado", "hora_llamado", "hora_llegada", "hora_fin", "estado", "garantia_de", "localidad", "partido",
+     "descripcion", "metros", "metros_base", "linea", "canal_detalle", "seguro_laboral", "garantia_dias", "comprobante",
+     "comprobante_nro", "notas", "saldo_de"].forEach(k => t[k] = val(k));
+    const dur = duracion();
+    Object.assign(t, {
+      factura_de: facturaDe(),
+      problema: problema(), complejidad: radio("complejidad"), salieron: salieron(), canal: radio("canal"),
+      duracion: dur === null ? "" : String(dur), cintas: cintas(),
+      precio_base: pesos(val("precio_base")), precio_metro_extra: pesos(val("precio_metro_extra")),
+      promo: pesos(val("promo")), precio: pesos(val("precio")),
+      agregados: agregados().map(a => `${a.a_concepto || "otro"} ${pesos(a.a_monto)}`).join("; "),
+      vuelto: vueltoMonto() ? val("vuelto") : "" // "dado" / "dejo"; el monto lo calcula cargar.py (cobrado − precio)
+    });
+    const cli = { alta: radio("cli_alta") };
+    ["cliente_id", "nombre", "telefono", "telefono_2", "tipo", "direccion", "entre_calles",
+     "coordenadas", "cuit", "contacto", "notas_cliente"].forEach(k => cli[k] = val(k));
+    if (cli.tipo !== "casa") { // la ficha del lugar con sus requisitos (LUG-NN) la arma cargar.py
+      cli.lote = ["barrio_cerrado", "edificio"].includes(cli.tipo) ? val("lote") : "";
+      ["lugar_nombre", "b_chaleco", "b_antecedentes", "b_art", "b_no_rep"].forEach(k => cli[k] = val(k));
+      cli.b_cuit_no_rep = cli.b_no_rep === "si" ? val("b_cuit_no_rep") : "";
+      cli.b_poliza_min = pesos(val("b_poliza_min")) || "";
+    }
+    return { t, p: pagos(), pend_como: val("pend_como"), pend_fecha: val("pend_fecha"), cli };
+  }
+  function leerCodigo(txt) {
+    const m = String(txt || "").replace(/\s+/g, "").match(/DT1\.([A-Za-z0-9+/]+=*)/);
+    if (!m) return null;
+    try { return JSON.parse(b64d(m[1])); } catch (e) { return null; }
+  }
+  const mensajeCompletar = () => textoTrabajo() + "\n\nDatos: " + exportar();
+
+  function aplicar(d) {
+    const sec = $("#tab-trabajo"), conflictos = [], acciones = [];
+    Object.entries(d.f || {}).forEach(([id, v]) => {
+      const el = $("#" + id, sec);
+      if (!el || el.type === "file") return;
+      if (id === "estado" && v === "agendado") return; // el que completa decide si quedó hecho
+      const set = () => { el.value = v; touched.add(id); };
+      const cur = el.value.trim();
+      if (!touched.has(id) || cur === "") acciones.push(set);
+      else if (cur !== String(v).trim()) {
+        const lab = el.closest("label");
+        conflictos.push({ nombre: (lab && lab.firstChild ? lab.firstChild.textContent : id).trim(), mio: cur, otro: v, set });
+      }
+    });
+    Object.entries(d.c || {}).forEach(([name, vals]) => {
+      const els = $$(`input[name="${name}"]`, sec);
+      if (!els.length) return;
+      const set = () => { els.forEach(e => e.checked = vals.includes(e.value)); touched.add("@" + name); };
+      const cur = els.filter(e => e.checked).map(e => e.value);
+      if (!touched.has("@" + name)) acciones.push(set);
+      else if (cur.slice().sort().join() !== vals.slice().sort().join())
+        conflictos.push({ nombre: NOMBRES[name] || name, mio: cur.join("+") || "—", otro: vals.join("+") || "—", set });
+    });
+    if (d.p && d.p.length) {
+      const set = () => { $$(".pago").forEach(n => n.remove()); d.p.forEach(p => addRow("#tplPago", "#pagos", p)); };
+      const mios = pagosLlenos();
+      if (!mios.length) acciones.push(set);
+      else if (JSON.stringify(mios) !== JSON.stringify(d.p))
+        conflictos.push({ nombre: "Cobros", mio: mios.map(p => p.p_monto).join(" + "), otro: d.p.map(p => p.p_monto).join(" + "), set });
+    }
+    if (d.a && d.a.length) {
+      const set = () => { $$(".agregado").forEach(n => n.remove()); d.a.forEach(a => addRow("#tplAgregado", "#agregados", a)); };
+      const mios = agregados(), txt = l => l.map(a => `${a.a_concepto} ${a.a_monto}`).join(" + ");
+      if (!mios.length) acciones.push(set);
+      else if (JSON.stringify(mios) !== JSON.stringify(d.a)) conflictos.push({ nombre: "Adicionales", mio: txt(mios), otro: txt(d.a), set });
+    }
+    // marcar "a mano" antes de aplicar, para que el recálculo no pise lo recibido
+    if (d.pm && !touched.has("precio")) precioManual = true;
+    if (d.mm && !touched.has("metros")) metrosManual = true;
+    acciones.forEach(a => a());
+    if (conflictos.length && confirm("Estos datos no coinciden con los tuyos:\n\n" +
+        conflictos.map(c => `• ${c.nombre}: tuyo "${c.mio}" / recibido "${c.otro}"`).join("\n") +
+        "\n\nAceptar: usar los recibidos.\nCancelar: dejar los tuyos."))
+      conflictos.forEach(c => c.set());
+    const p = calcPrecio();
+    if (!precioManual && p !== null) $("#precio").value = miles(p);
+    update();
+    toast(`Completado: ${acciones.length} dato(s)` + (conflictos.length ? `, ${conflictos.length} con diferencias` : ""));
+  }
+
+  function recibir(txt) {
+    const d = leerCodigo(txt);
+    if (!d) return toast(/GS1\./.test(txt) ? "Eso son gastos: recibilos en Gastos del día" : "No encontré datos en lo que pegaste");
+    const dig = s => String(s || "").replace(/\D/g, "");
+    const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const f = d.f || {};
+    const hayTel = f.telefono && val("telefono"), hayDir = f.direccion && val("direccion");
+    const mismoTel = hayTel && dig(f.telefono) === dig(val("telefono"));
+    const mismaDir = hayDir && norm(f.direccion) === norm(val("direccion"));
+    if ((hayTel || hayDir) && !mismoTel && !mismaDir) {
+      const quien = f.nombre || f.direccion || f.telefono;
+      if (confirm(`Lo que recibiste parece de otro trabajo (${quien}).\n\n` +
+          "Aceptar: borrar el trabajo que tenés cargado y empezar con lo recibido.\n" +
+          "Cancelar: no hacer nada (si el actual no lo mandaste, mandalo antes).")) {
+        try { localStorage.removeItem(KEYS.trabajo); sessionStorage.setItem(PEND, String(txt)); } catch (e) {}
+        borrarArchivos().then(() => location.reload());
+      }
+      return;
+    }
+    aplicar(d);
+    $(".imp_txt").value = "";
+  }
+
+  $("#recibir").onclick = () => { recibir($(".imp_txt").value); if (!$(".imp_txt").value) $("#recibirPanel").classList.add("hidden"); };
+  $("#pegar").onclick = async () => {
+    try { $(".imp_txt").value = await navigator.clipboard.readText(); }
+    catch (e) { $(".imp_txt").focus(); return toast("No se pudo pegar: mantené apretado el cuadro y elegí Pegar"); }
+    if (!$(".imp_txt").value) toast("No hay nada copiado");
+  };
+  $("#abrirRecibir").onclick = () => { const p = $("#recibirPanel"); p.classList.toggle("hidden"); if (!p.classList.contains("hidden")) $(".imp_txt").focus(); };
+
+  load();
+  update();
+  cargarArchivos();
+
+  // datos recibidos que quedaron pendientes al reemplazar otro trabajo
+  let entrante = null;
+  try { entrante = sessionStorage.getItem(PEND); sessionStorage.removeItem(PEND); } catch (e) {}
+  if (entrante) recibir(entrante);
+})();
+</script>
+<script>
+// Solo desde la dirección web (https://…): ícono en el celular, funciona sin señal y se actualiza sola.
+// Abierta como archivo (OneDrive, PC) no hace nada de esto y funciona igual que siempre.
+if (location.protocol === "https:" || location.hostname === "localhost") {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // pedirle a Chrome que no borre lo guardado (fotos incluidas) aunque falte espacio
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+</script>
+</body>
+</html>

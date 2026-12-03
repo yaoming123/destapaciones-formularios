@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6feb">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<title>Gastos del día — Destapaciones</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1d2125; --muted: #626f7a; --line: #d9dde2;
+    --accent: #1f6feb; --ok: #1a7f37; --warn: #b35900; --wa: #1fa855;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --card: #1b2026; --text: #e6e9ec; --muted: #9aa5b0; --line: #2f3740;
+            --accent: #4c8dff; --ok: #3fb950; --warn: #f0883e; --wa: #25d366; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 0 12px 120px; }
+  .tabs { position: sticky; top: 0; z-index: 5; background: var(--bg); display: grid;
+          grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 0; }
+  .tabs button { font-weight: 600; }
+  .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+  summary { padding: 14px 16px; font-weight: 600; cursor: pointer; list-style: none;
+            display: flex; justify-content: space-between; align-items: center; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "▾"; color: var(--muted); }
+  details:not([open]) summary::after { content: "▸"; }
+  .body { padding: 0 16px 16px; display: grid; gap: 12px; }
+  .row { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  .row3 { display: grid; gap: 10px; grid-template-columns: 1fr 1fr 1fr; }
+  label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+  input, select, textarea {
+    width: 100%; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 44px; }
+  textarea { min-height: 70px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips label { display: block; }
+  .chips input { display: none; }
+  .chips span { display: inline-block; padding: 8px 14px; border: 1px solid var(--line);
+                border-radius: 999px; color: var(--text); background: var(--bg); cursor: pointer; }
+  .chips input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .hint { font-size: .8rem; color: var(--muted); margin: 0; }
+  .total { display: flex; justify-content: space-between; align-items: baseline;
+           padding: 10px 12px; border-radius: 8px; background: var(--bg); font-weight: 600; }
+  .total.pend { color: var(--warn); }
+  .total.ok { color: var(--ok); }
+  .item { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 10px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; color: var(--muted); }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+           color: var(--text); padding: 10px 14px; min-height: 44px; cursor: pointer; }
+  button.link { border: none; background: none; color: var(--accent); padding: 4px 0; min-height: 0; justify-self: start; }
+  button.del { border: none; background: none; color: var(--muted); min-height: 0; padding: 2px 6px; }
+  .hidden { display: none !important; }
+  .hint a { color: var(--accent); }
+  .withbtn { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  .withbtn .now { padding: 6px 12px; font-size: .85rem; }
+  pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); border-radius: 8px;
+        padding: 12px; margin: 0; font: .85rem/1.45 ui-monospace, Consolas, monospace; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card);
+         border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .bar .botones { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .bar .recibir { max-width: 640px; margin: 0 auto 10px; display: grid; gap: 8px; }
+  .bar .recibir textarea { min-height: 90px; max-height: 30vh; }
+  .bar button { font-weight: 600; font-size: .9rem; }
+  .bar .wa { background: var(--wa); border-color: var(--wa); color: #fff; }
+  .bar .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .thumbs img, .thumbs video, .thumbs .doc { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
+  .thumbs .thumb { position: relative; display: block; }
+  .thumbs .quitar { position: absolute; top: 2px; right: 2px; min-height: 0; padding: 0 6px; font-size: .75rem;
+                    line-height: 1.6; border: none; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; }
+  .thumbs .doc { display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line);
+                 font-size: .7rem; color: var(--muted); text-align: center; padding: 4px; overflow: hidden; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--text);
+           color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: .9rem; opacity: 0;
+           transition: opacity .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; }
+  .tabs a { display: grid; place-items: center; text-decoration: none; font-weight: 600; border-radius: 10px;
+           border: 1px solid var(--line); background: var(--card); color: var(--text); min-height: 44px; }
+  .tabs a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+<body>
+<main>
+  <nav class="tabs">
+    <a href="cargar-trabajo.html" role="button">Trabajo</a>
+    <a href="gastos-dia.html" role="button" aria-current="page">Gastos del día</a>
+  </nav>
+
+  <details>
+    <summary>Gastos del día</summary>
+    <div class="body">
+      <label>Fecha <input type="date" id="g_fecha"></label>
+      <div>
+        <p class="hint">Carga</p>
+        <div class="chips">
+          <label><input type="radio" name="quien" value="J"><span>J</span></label>
+          <label><input type="radio" name="quien" value="S"><span>S</span></label>
+          <label><input type="radio" name="quien" value="M"><span>M</span></label>
+        </div>
+      </div>
+      <div id="gastos"></div>
+      <button type="button" class="link" id="addGasto">+ Agregar gasto</button>
+      <div class="total"><span>Total del día</span><span id="gTotal">$0</span></div>
+      <p class="hint">Solo gastos del día (antes del reparto): nafta, peajes, estacionamiento, flete, seguro laboral, material comprado para un trabajo (lo cobrado va como adicional en Trabajo)… Insumos, repuestos, seguro del auto y demás gastos de la empresa no van acá: van en Otras cargas.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Notas y vista previa</summary>
+    <div class="body">
+      <label>Notas <textarea id="g_notas"></textarea></label>
+      <pre id="preview-gastos"></pre>
+      <p class="hint">“Compartir” manda el texto con los tickets (en el celular). “WhatsApp” manda solo el texto.</p>
+      <button type="button" class="link" id="limpiar">Limpiar gastos</button>
+    </div>
+  </details>
+
+  <details>
+    <summary>Ajustes</summary>
+    <div class="body">
+      <label>WhatsApp destino (con 549, sin espacios) <input id="wa_num" inputmode="tel" placeholder="5491100000000"></label>
+      <p class="hint">Es el mismo que en Trabajo. Si lo dejás vacío, WhatsApp te deja elegir el chat.</p>
+    </div>
+  </details>
+</main>
+
+<div class="bar">
+<div id="recibirPanel" class="recibir hidden">
+  <p class="hint">Pegá el mensaje de gastos que te mandaron (con la línea “Datos:”). Se suman los gastos que todavía no tenés.</p>
+  <textarea class="imp_txt" placeholder="GASTOS … Datos: GS1.…"></textarea>
+  <div class="row">
+    <button type="button" id="pegar">Pegar</button>
+    <button type="button" id="recibir" class="primary">Sumar estos gastos</button>
+  </div>
+</div>
+<div class="botones">
+  <button type="button" id="abrirRecibir">Recibir</button>
+  <button type="button" id="copiar" class="primary">Copiar</button>
+  <button type="button" id="wa" class="wa">WhatsApp</button>
+  <button type="button" id="share">Compartir</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<template id="tplGasto">
+  <div class="item gasto">
+    <div class="item-head"><span class="g_num">Gasto</span><button type="button" class="del" title="Quitar">✕</button></div>
+    <div class="row">
+      <label>Tipo
+        <select class="g_tipo">
+          <option value="nafta">nafta</option><option value="peaje">peaje</option>
+          <option value="estacionamiento">estacionamiento</option><option value="flete">flete</option>
+          <option value="seguro_laboral">seguro laboral</option><option value="material">material para trabajo</option>
+          <option value="otro">otro</option>
+        </select>
+      </label>
+      <label>Monto $ <input type="text" class="g_monto" data-money inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="row3 g_nafta">
+      <label>Litros <input type="number" class="g_litros" inputmode="decimal" step="0.001"></label>
+      <label>Km del tanque <input type="number" class="g_km" inputmode="decimal" step="0.1"></label>
+      <label>Estación <input class="g_estacion" placeholder="YPF Yrigoyen"></label>
+    </div>
+    <div class="row">
+      <label>Pagó con
+        <select class="g_caja">
+          <option value="efectivo">efectivo</option><option value="brubank">Brubank</option>
+          <option value="mp_santiago">MP Santiago</option>
+        </select>
+      </label>
+      <label>Pagó
+        <select class="g_pago"><option value="J">J</option><option value="S">S</option><option value="M">M</option></select>
+      </label>
+    </div>
+    <p class="hint g_seguroHint hidden">Solo el seguro que se saca para entrar a un trabajo (barrio, edificio, empresa). Seguro del auto, accidentes personales o daños a la propiedad → <a href="otras-cargas.html#seguro">Otras cargas → Seguros</a> (salen de la caja empresa).</p>
+    <label class="g_trabajoWrap">¿Para qué trabajo? (cliente o dirección)
+      <input class="g_trabajo" placeholder="Pérez, Calle 1234 Banfield" autocomplete="off">
+    </label>
+    <label>Detalle <input class="g_detalle" placeholder="Peaje Autopista Bs. As.–La Plata, ida y vuelta…"></label>
+    <label>Ticket / comprobante (opcional)
+      <input type="file" class="g_file" accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv" multiple>
+    </label>
+    <div class="thumbs"></div>
+  </div>
+</template>
+
+<script>
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const KEYS = { gastos: "destapaciones.gastos.v2", ajustes: "destapaciones.ajustes.v2" };
+  const CAMPOS = ["g_tipo", "g_monto", "g_litros", "g_km", "g_estacion", "g_caja", "g_pago", "g_trabajo", "g_detalle"];
+  const CON_TRABAJO = ["material", "seguro_laboral"]; // gastos de un trabajo puntual
+  const miles = n => Math.round(n).toLocaleString("es-AR");
+  const money = n => (n < 0 ? "-$" : "$") + miles(Math.abs(n));
+  const pesos = v => { const d = String(v || "").replace(/\D/g, ""); return d ? parseInt(d, 10) : 0; };
+  const val = id => ($("#" + id).value || "").trim();
+  const radio = name => { const el = $(`input[name="${name}"]:checked`); return el ? el.value : ""; };
+  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const tickets = new WeakMap(); // fila -> archivos
+
+  // ---------- filas ----------
+  function addRow(data) {
+    const node = $("#tplGasto").content.firstElementChild.cloneNode(true);
+    $("#gastos").appendChild(node);
+    tickets.set(node, []);
+    if (!data && radio("quien")) $(".g_pago", node).value = radio("quien");
+    if (data) CAMPOS.forEach(c => { if (data[c] != null) $("." + c, node).value = data[c]; });
+    $(".del", node).onclick = () => { node.remove(); update(); };
+    const t = $(".g_tipo", node);
+    const sync = () => {
+      $(".g_nafta", node).classList.toggle("hidden", t.value !== "nafta");
+      $(".g_trabajoWrap", node).classList.toggle("hidden", !CON_TRABAJO.includes(t.value));
+      $(".g_seguroHint", node).classList.toggle("hidden", t.value !== "seguro_laboral");
+    };
+    t.addEventListener("change", sync); sync();
+    const inp = $(".g_file", node);
+    inp.addEventListener("change", () => {
+      const fs = tickets.get(node), ya = new Set(fs.map(f => f.name + "|" + f.size));
+      filtrarArchivos(Array.from(inp.files || [])).forEach(f => { if (!ya.has(f.name + "|" + f.size)) fs.push(f); });
+      inp.value = "";
+      pintar(node); update();
+    });
+    update();
+    return node;
+  }
+  $("#addGasto").onclick = () => { const n = addRow(); $(".g_monto", n).focus(); };
+
+  function pintar(node) {
+    const box = $(".thumbs", node); box.innerHTML = "";
+    const fs = tickets.get(node);
+    fs.forEach((f, i) => {
+      let el;
+      if (f.type.startsWith("image/")) { el = document.createElement("img"); el.src = URL.createObjectURL(f); }
+      else { el = document.createElement("div"); el.className = "doc"; el.textContent = f.name; }
+      const wrap = document.createElement("span"); wrap.className = "thumb";
+      const x = document.createElement("button"); x.type = "button"; x.className = "quitar"; x.textContent = "✕"; x.title = "Quitar";
+      x.onclick = () => { fs.splice(i, 1); pintar(node); update(); };
+      wrap.append(el, x); box.appendChild(wrap);
+    });
+  }
+
+  const datosFila = n => Object.fromEntries(CAMPOS.map(c => [c, $("." + c, n).value]));
+  const filasLlenas = () => $$(".gasto").map(datosFila).filter(g => pesos(g.g_monto) > 0);
+
+  // ---------- archivos permitidos y renombrado ----------
+  // solo fotos, videos, PDF y archivos de oficina; al mandarlos salen con nombre de fecha + lugar
+  const TIPO_OK = /^(image|video)\/|^application\/(pdf|msword|vnd\.openxmlformats-officedocument\.|vnd\.ms-|vnd\.oasis\.opendocument\.)|^text\/(plain|csv)$/;
+  const EXT_OK = /\.(jpe?g|png|webp|gif|heic|heif|mp4|mov|3gp|webm|mkv|pdf|docx?|xlsx?|pptx?|odt|ods|odp|txt|csv)$/i;
+  const permitido = f => TIPO_OK.test(f.type || "") || EXT_OK.test(f.name || "");
+  function filtrarArchivos(lista) {
+    const ok = lista.filter(permitido), no = lista.length - ok.length;
+    if (no) toast(`${no} archivo(s) no permitidos: solo fotos, videos, PDF u Office`);
+    return ok;
+  }
+  const slug = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  function extension(f) {
+    const m = (f.name || "").match(/\.([A-Za-z0-9]{1,5})$/);
+    if (m) return m[1].toLowerCase();
+    const t = (f.type || "").split("/")[1] || "bin";
+    return { jpeg: "jpg", quicktime: "mov", "x-matroska": "mkv" }[t] || t.replace(/[^a-z0-9]/g, "").slice(0, 5);
+  }
+  const clase = f => (f.type || "").startsWith("video/") || /\.(mp4|mov|3gp|webm|mkv)$/i.test(f.name) ? "video"
+    : (f.type || "").startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name) ? "foto" : "archivo";
+  // grupos: [[etiqueta o null, [archivos]], …]; etiqueta null = foto/video/archivo según el tipo
+  function renombrar(base, grupos) {
+    const n = {}, out = [];
+    grupos.forEach(([etq, fs]) => fs.forEach(f => {
+      const t = etq || clase(f);
+      n[t] = (n[t] || 0) + 1;
+      out.push(new File([f], `${base}_${t}-${String(n[t]).padStart(2, "0")}.${extension(f)}`,
+        { type: f.type, lastModified: f.lastModified }));
+    }));
+    return out;
+  }
+  async function compartirArchivos(fs) {
+    if (!fs.length) return toast("No hay archivos cargados");
+    if (!navigator.canShare || !navigator.canShare({ files: fs })) return toast("Este navegador no comparte archivos");
+    try { await navigator.share({ files: fs }); }
+    catch (e) { if (e.name !== "AbortError") toast("No se pudo compartir"); }
+  }
+  // un nombre por gasto: fecha_g2-nafta_ticket-01.jpg
+  const archivos = () => $$(".gasto").flatMap((n, i) =>
+    renombrar(`${val("g_fecha") || today()}_g${i + 1}-${slug($(".g_tipo", n).value)}`, [["ticket", tickets.get(n) || []]]));
+
+  // ---------- mensaje ----------
+  function textoGastos() {
+    const filas = $$(".gasto").filter(n => pesos($(".g_monto", n).value) > 0);
+    const L = [`GASTOS ${val("g_fecha")}` + (radio("quien") ? ` (carga ${radio("quien")})` : "")];
+    filas.forEach(n => {
+      const g = datosFila(n);
+      let s = `- ${g.g_tipo}: ${money(pesos(g.g_monto))}`;
+      if (g.g_tipo === "nafta") s += [g.g_litros && ` | ${g.g_litros} L`, g.g_km && ` | ${g.g_km} km`, g.g_estacion && ` | ${g.g_estacion}`].filter(Boolean).join("");
+      if (CON_TRABAJO.includes(g.g_tipo) && g.g_trabajo.trim()) s += ` | para: ${g.g_trabajo.trim()}`;
+      s += ` | pagó ${g.g_pago} con ${g.g_caja}`;
+      if (g.g_detalle.trim()) s += ` | ${g.g_detalle.trim()}`;
+      const k = (tickets.get(n) || []).length;
+      if (k) s += ` | ${k} ticket(s)`;
+      L.push(s);
+    });
+    if (!filas.length) L.push("(sin gastos cargados)");
+    else {
+      L.push(`Total: ${money(filas.reduce((a, n) => a + pesos($(".g_monto", n).value), 0))}`);
+      const porCaja = {};
+      filas.forEach(n => { const c = $(".g_caja", n).value; porCaja[c] = (porCaja[c] || 0) + pesos($(".g_monto", n).value); });
+      if (Object.keys(porCaja).length > 1) L.push("Por caja: " + Object.entries(porCaja).map(([c, m]) => `${c} ${money(m)}`).join("; "));
+    }
+    if (val("g_notas")) L.push(`Notas: ${val("g_notas")}`);
+    return L.join("\n");
+  }
+  const mensaje = () => textoGastos() + (filasLlenas().length ? "\n\nDatos: " + exportar() : "");
+
+  // ---------- actualización + guardado ----------
+  let cargando = true;
+  function update() {
+    $$(".gasto").forEach((n, i) => $(".g_num", n).textContent = "Gasto " + (i + 1));
+    $("#gTotal").textContent = money(filasLlenas().reduce((a, g) => a + pesos(g.g_monto), 0));
+    $("#preview-gastos").textContent = textoGastos();
+    if (!cargando) save();
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEYS.gastos, JSON.stringify({
+        fields: { g_fecha: val("g_fecha"), g_notas: $("#g_notas").value }, quien: radio("quien"),
+        gastos: $$(".gasto").map(datosFila) }));
+      const a = get(KEYS.ajustes) || {};
+      a.wa_num = val("wa_num");
+      localStorage.setItem(KEYS.ajustes, JSON.stringify(a));
+    } catch (e) {}
+  }
+  function get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function load() {
+    const g = get(KEYS.gastos) || {}, a = get(KEYS.ajustes) || {};
+    const f = g.fields || {};
+    $("#g_fecha").value = f.g_fecha || today();
+    $("#g_notas").value = f.g_notas || "";
+    const q = g.quien || (g.checks ? (Object.entries(g.checks).find(([k, on]) => on && k.startsWith("quien=")) || [""])[0].slice(6) : "");
+    if (q) { const el = $(`input[name="quien"][value="${q}"]`); if (el) el.checked = true; }
+    $("#wa_num").value = a.wa_num || "";
+    (g.gastos || []).forEach(x => addRow(x));
+    if (!$$(".gasto").length) addRow();
+    $$("input[data-money]").forEach(el => { const n = pesos(el.value); el.value = n ? miles(n) : ""; });
+    cargando = false;
+  }
+
+  // separador de miles mientras se escribe
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (!el.matches || !el.matches("input[data-money]")) return;
+    const pos = el.selectionStart || 0;
+    const digitsBefore = el.value.slice(0, pos).replace(/\D/g, "").length;
+    const d = el.value.replace(/\D/g, "");
+    el.value = d ? miles(parseInt(d, 10)) : "";
+    let i = 0, seen = 0;
+    while (i < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[i])) seen++; i++; }
+    try { el.setSelectionRange(i, i); } catch (_) {}
+  }, true);
+  document.addEventListener("input", update);
+  document.addEventListener("change", update);
+
+  // ---------- acciones ----------
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2400); }
+  function check() {
+    if (!filasLlenas().length) { toast("No hay gastos cargados"); return false; }
+    const faltan = [];
+    if (!radio("quien")) faltan.push("quién carga");
+    if (filasLlenas().some(g => g.g_tipo === "material" && !g.g_trabajo.trim())) faltan.push("para qué trabajo es el material");
+    if (filasLlenas().some(g => g.g_tipo === "otro" && !g.g_detalle.trim())) faltan.push("detalle de los gastos “otro”");
+    if (faltan.length) return confirm("Falta: " + faltan.join(", ") + ". ¿Mandar igual?");
+    return true;
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand("copy"); ta.remove();
+    }
+  }
+  $("#copiar").onclick = async () => { if (!check()) return; await copy(mensaje()); toast("Copiado"); };
+  $("#wa").onclick = () => {
+    if (!check()) return;
+    const n = val("wa_num").replace(/\D/g, "");
+    window.open(`https://wa.me/${n}?text=${encodeURIComponent(mensaje())}`, "_blank");
+  };
+  $("#share").onclick = async () => {
+    if (!check()) return;
+    const text = mensaje(), fs = archivos();
+    const data = { text };
+    if (fs.length && navigator.canShare && navigator.canShare({ files: fs })) data.files = fs;
+    else if (fs.length) toast("Este navegador no comparte archivos: mandalos aparte");
+    if (!navigator.share) { await copy(text); return toast("Este navegador no comparte: texto copiado"); }
+    try {
+      if (data.files) await copy(text); // algunas apps descartan el texto si van archivos
+      await navigator.share(data);
+      if (data.files) toast("Si el texto no aparece, pegalo: ya está copiado");
+    } catch (e) { if (e.name !== "AbortError") toast("No se pudo compartir"); }
+  };
+  $("#limpiar").onclick = () => {
+    if (!confirm("¿Borrar los gastos?")) return;
+    try { localStorage.removeItem(KEYS.gastos); } catch (e) {}
+    location.reload();
+  };
+
+  // ---------- pasar a otro / recibir ----------
+  // base64 estándar (sin "_" ni "-": WhatsApp usa "_" para cursiva)
+  const b64e = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(""));
+  const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+  const exportar = () => "GS1." + b64e(JSON.stringify({ f: val("g_fecha"), q: radio("quien"), g: filasLlenas() }));
+  function leerCodigo(txt) {
+    const m = String(txt || "").replace(/\s+/g, "").match(/GS1\.([A-Za-z0-9+/]+=*)/);
+    if (!m) return null;
+    try { return JSON.parse(b64d(m[1])); } catch (e) { return null; }
+  }
+  function recibir(txt) {
+    if (/DT1\./.test(txt) && !/GS1\./.test(txt)) return toast("Eso es un trabajo: recibilo en la pestaña Trabajo");
+    const d = leerCodigo(txt);
+    if (!d) return toast("No encontré datos de gastos en lo que pegaste");
+    const llenas = filasLlenas();
+    if (d.f && d.f !== val("g_fecha")) {
+      if (llenas.length) {
+        if (!confirm(`Los gastos recibidos son del ${d.f} y vos tenés cargados los del ${val("g_fecha")}.\n\nMandá los tuyos antes de recibir otro día.\n\nAceptar: borrar los tuyos y usar los recibidos.\nCancelar: no hacer nada.`)) return;
+        $$(".gasto").forEach(n => n.remove());
+      }
+      $("#g_fecha").value = d.f;
+    }
+    const clave = g => CAMPOS.map(c => String(g[c] || "").trim()).join("|");
+    const ya = new Set(filasLlenas().map(clave));
+    const nuevos = (d.g || []).filter(g => !ya.has(clave(g)));
+    $$(".gasto").filter(n => !pesos($(".g_monto", n).value)).forEach(n => n.remove()); // filas vacías
+    nuevos.forEach(g => addRow(g));
+    if (!$$(".gasto").length) addRow();
+    $$("input[data-money]").forEach(el => { const n = pesos(el.value); el.value = n ? miles(n) : ""; });
+    update();
+    $(".imp_txt").value = "";
+    toast(nuevos.length ? `Sumados ${nuevos.length} gasto(s)` : "Ya tenías todos esos gastos");
+  }
+  $("#recibir").onclick = () => { recibir($(".imp_txt").value); if (!$(".imp_txt").value) $("#recibirPanel").classList.add("hidden"); };
+  $("#pegar").onclick = async () => {
+    try { $(".imp_txt").value = await navigator.clipboard.readText(); }
+    catch (e) { $(".imp_txt").focus(); return toast("No se pudo pegar: mantené apretado el cuadro y elegí Pegar"); }
+    if (!$(".imp_txt").value) toast("No hay nada copiado");
+  };
+  $("#abrirRecibir").onclick = () => { const p = $("#recibirPanel"); p.classList.toggle("hidden"); if (!p.classList.contains("hidden")) $(".imp_txt").focus(); };
+
+  load();
+  update();
+})();
+</script>
+<script>
+// Solo desde la dirección web (https://…): ícono en el celular, funciona sin señal y se actualiza sola.
+// Abierta como archivo (OneDrive, PC) no hace nada de esto y funciona igual que siempre.
+if (location.protocol === "https:" || location.hostname === "localhost") {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // pedirle a Chrome que no borre lo guardado (fotos incluidas) aunque falte espacio
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  // otras-cargas.html no se publica: el link queda como texto
+  document.querySelectorAll('a[href^="otras-cargas.html"]').forEach(a => {
+    const s = document.createElement("b"); s.textContent = a.textContent + " (en la PC)"; a.replaceWith(s);
+  });
+}
+</script>
+</body>
+</html>
