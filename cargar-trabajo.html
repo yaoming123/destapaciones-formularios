@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f6feb">
-<link rel="icon" href="icono-192.png">
-<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="icon" href="icono-192.jpg">
+<link rel="apple-touch-icon" href="icono-192.jpg">
 <title>Cargar — Destapaciones</title>
 <style>
   :root {
@@ -39,6 +39,8 @@
     width: 100%; font: inherit; color: var(--text); background: var(--bg);
     border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 44px; }
   textarea { min-height: 70px; resize: vertical; }
+  textarea.no-anduvo { min-height: 56px; }
+  .opc { font-weight: normal; color: var(--muted); }
   input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips label { display: block; }
@@ -419,6 +421,10 @@
     <summary>Notas y vista previa</summary>
     <div class="body">
       <label>Notas del trabajo <textarea id="notas"></textarea></label>
+      <label><span>¿Algo no anduvo bien? <span class="opc">(opcional)</span></span>
+        <textarea id="no_anduvo" class="no-anduvo" maxlength="300" rows="2"
+          placeholder="Ej.: el formulario no dejaba poner la hora, faltó una cinta, se cargó mal un dato…"></textarea></label>
+      <p class="hint">Si algo salió mal (en el trabajo, en la carga o en esta página), contalo corto. Va a la bitácora de mejoras.</p>
       <pre id="preview-trabajo"></pre>
       <p class="hint">“Copiar”, “WhatsApp” y “Compartir” mandan solo el texto de este trabajo. Las fotos y comprobantes van
         aparte, a OneDrive (“📁 Mandar los archivos de este trabajo” o “📁 Fotos y videos del día”).</p>
@@ -758,6 +764,7 @@
       } else if (precio && pend < 0) L.push(`⚠ Cobrado de más: ${money(-pend)}`);
       if (comp !== "no") L.push(compTxt);
       add("Notas", val("notas"));
+      add("⚠ Algo no anduvo bien", noAnduvo());
       return L.join("\n");
     }
 
@@ -818,9 +825,12 @@
     add("CUIT", val("cuit"));
     add("Contacto", val("contacto"));
     add("Notas cliente", val("notas_cliente"));
+    if (noAnduvo()) L.push("", `⚠ Algo no anduvo bien: ${noAnduvo()}`);
 
     return L.join("\n");
   }
+  // “¿Algo no anduvo bien?”: va en una línea del mensaje y en la clave nb del DT1 (cargar.py lo anota en mejoras/bitacora.md)
+  function noAnduvo() { return val("no_anduvo").replace(/\s+/g, " "); }
 
   // ---------- actualización + guardado ----------
   let cargando = true;
@@ -1495,6 +1505,7 @@
     if (metrosManual && f.metros) d.mm = 1;
     if (val("codigo")) d.cc = val("codigo"); // código de calle: la PC lo usa para no cargar dos veces el mismo trabajo
     if (val("codigo_otros")) d.cco = val("codigo_otros").split(";");
+    if (noAnduvo()) { d.nb = noAnduvo(); if (val("quien")) d.q = val("quien"); } // vacío = el código queda igual que antes
     d.r = filaCSV(); // fila completa (con valores por defecto) para herramientas/cargar.py
     return "DT1." + b64e(JSON.stringify(d));
   }

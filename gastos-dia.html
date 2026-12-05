@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f6feb">
-<link rel="icon" href="icono-192.png">
-<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="icon" href="icono-192.jpg">
+<link rel="apple-touch-icon" href="icono-192.jpg">
 <title>Gastos del día — Destapaciones</title>
 <style>
   :root {
@@ -39,6 +39,8 @@
     width: 100%; font: inherit; color: var(--text); background: var(--bg);
     border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-height: 44px; }
   textarea { min-height: 70px; resize: vertical; }
+  textarea.no-anduvo { min-height: 56px; }
+  .opc { font-weight: normal; color: var(--muted); }
   input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips label { display: block; }
@@ -116,6 +118,10 @@
     <summary>Notas y vista previa</summary>
     <div class="body">
       <label>Notas <textarea id="g_notas"></textarea></label>
+      <label><span>¿Algo no anduvo bien? <span class="opc">(opcional)</span></span>
+        <textarea id="g_no_anduvo" class="no-anduvo" maxlength="300" rows="2"
+          placeholder="Ej.: faltó una opción, no dejaba poner un dato, se cargó mal algo…"></textarea></label>
+      <p class="hint">Si algo salió mal (en la calle, en la carga o en esta página), contalo corto. Va a la bitácora de mejoras.</p>
       <pre id="preview-gastos"></pre>
       <p class="hint">Al final del día, “📤 Mandar el día” (en Trabajo) manda estos gastos junto con todos los trabajos.
         Acá “Copiar”, “WhatsApp” y “Compartir” mandan solo el texto de los gastos. Los tickets van <b>solo a OneDrive</b>
@@ -428,9 +434,13 @@
       if (Object.keys(porCaja).length > 1) L.push("Por caja: " + Object.entries(porCaja).map(([c, m]) => `${c} ${money(m)}`).join("; "));
     }
     if (val("g_notas")) L.push(`Notas: ${val("g_notas")}`);
+    if (noAnduvo()) L.push(`⚠ Algo no anduvo bien: ${noAnduvo()}`);
     return L.join("\n");
   }
-  const mensaje = () => textoGastos() + (filasLlenas().length ? "\n\nDatos: " + exportar() : "");
+  // “¿Algo no anduvo bien?”: va en una línea del mensaje y en la clave nb del GS1 (cargar.py lo anota en mejoras/bitacora.md)
+  const noAnduvo = () => val("g_no_anduvo").replace(/\s+/g, " ");
+  const hayAlgo = () => filasLlenas().length || noAnduvo(); // se puede mandar solo el comentario
+  const mensaje = () => textoGastos() + (hayAlgo() ? "\n\nDatos: " + exportar() : "");
 
   // ---------- actualización + guardado ----------
   let cargando = true;
@@ -493,10 +503,10 @@
   function save() {
     try {
       localStorage.setItem(KEYS.gastos, JSON.stringify({
-        fields: { g_fecha: val("g_fecha"), g_notas: $("#g_notas").value }, quien: radio("quien"),
+        fields: { g_fecha: val("g_fecha"), g_notas: $("#g_notas").value, g_no_anduvo: $("#g_no_anduvo").value }, quien: radio("quien"),
         gastos: $$(".gasto").map(n => Object.assign(datosFila(n), { id: n.dataset.id })) }));
       // para "📤 Mandar el día" de la página Trabajo (manda los trabajos y estos gastos en un solo mensaje)
-      localStorage.setItem("destapaciones.gastos.msg", filasLlenas().length ? mensaje() : "");
+      localStorage.setItem("destapaciones.gastos.msg", hayAlgo() ? mensaje() : "");
       const a = get(KEYS.ajustes) || {};
       a.wa_num = val("wa_num");
       localStorage.setItem(KEYS.ajustes, JSON.stringify(a));
@@ -508,6 +518,7 @@
     const f = g.fields || {};
     $("#g_fecha").value = f.g_fecha || today();
     $("#g_notas").value = f.g_notas || "";
+    $("#g_no_anduvo").value = f.g_no_anduvo || "";
     const q = g.quien || (g.checks ? (Object.entries(g.checks).find(([k, on]) => on && k.startsWith("quien=")) || [""])[0].slice(6) : "");
     if (q) { const el = $(`input[name="quien"][value="${q}"]`); if (el) el.checked = true; }
     $("#wa_num").value = a.wa_num || "";
@@ -536,7 +547,10 @@
   let toastT = 0;
   function toast(msg, ms) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), ms || 2400); }
   function check() {
-    if (!filasLlenas().length) { toast("No hay gastos cargados"); return false; }
+    if (!filasLlenas().length) {
+      if (noAnduvo()) return confirm("No hay gastos cargados: se manda solo “¿Algo no anduvo bien?”. ¿Mandar?");
+      toast("No hay gastos cargados"); return false;
+    }
     const faltan = [];
     if (!radio("quien")) faltan.push("quién carga");
     if (filasLlenas().some(g => g.g_tipo === "material" && !g.g_trabajo.trim())) faltan.push("para qué trabajo es el material");
@@ -573,7 +587,8 @@
   // base64 estándar (sin "_" ni "-": WhatsApp usa "_" para cursiva)
   const b64e = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(""));
   const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
-  const exportar = () => "GS1." + b64e(JSON.stringify({ f: val("g_fecha"), q: radio("quien"), g: filasLlenas() }));
+  const exportar = () => "GS1." + b64e(JSON.stringify(Object.assign({ f: val("g_fecha"), q: radio("quien"), g: filasLlenas() },
+    noAnduvo() ? { nb: noAnduvo() } : {}))); // sin comentario, el código queda igual que antes
   function leerCodigo(txt) {
     const m = String(txt || "").replace(/\s+/g, "").match(/GS1\.([A-Za-z0-9+/]+=*)/);
     if (!m) return null;

@@ -2,7 +2,7 @@
 // Primero pide la versión nueva a internet; si no hay señal, usa la última guardada.
 // Lo escrito (localStorage) y las fotos (IndexedDB) NO están acá: el service worker no los toca.
 // VERSION la cambia herramientas/publicar-formularios.py en cada publicación.
-const VERSION = "6b18092aed";
+const VERSION = "33abfcd4cc";
 const CACHE = "cargas-" + VERSION;
 const ARCHIVOS = ["./", "cargar-trabajo.html", "gastos-dia.html", "manifest.webmanifest", "icono-192.png", "icono-512.png"];
 
